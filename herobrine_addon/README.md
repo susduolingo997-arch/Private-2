@@ -7,7 +7,7 @@ Install: open `YouAreHerobrine.mcaddon` (includes the behavior pack and the Hero
 Stack vertically: **Gold Block** (bottom) → **Mossy Cobblestone** → **Netherrack** (top),
 then light the netherrack with **Flint and Steel**.
 
-Nothing comes... because **you are Herobrine**. You get struck by lightning, the sky goes dark,
+A ~30 second custom-camera cutscene plays (orbits, lightning, levitation, a close-up on your eyes) and you transform:
 your name becomes Herobrine, your eyes glow, and you get night vision, speed, strength and fire resistance.
 Try the ritual again and you'll be reminded you can't summon yourself.
 
