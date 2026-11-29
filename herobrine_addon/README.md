@@ -28,3 +28,7 @@ Every kill as Herobrine gives Fear (mob +1, player +25, boss +100). Fear unlocks
 
 Passives: attackers may get struck by lightning (Retribution), soul-fire trail while sprinting.
 Other players in the world get haunted: whispers, cave sounds, blackouts, and lightning behind them.
+
+## Reset Button addon (`HerobrineReset.mcpack`)
+Separate behavior pack — enable it together with the main one. You get a **Reset Herobrine** stone button on join;
+use it to confirm and go back to normal (removes powers, Fear, Soul, name, effects). Commands: `/scriptevent hb:button`, `/scriptevent hb:resetnow`.

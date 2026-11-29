@@ -116,5 +116,6 @@ world.afterEvents.itemUse.subscribe(({ source: p, itemStack }) => {
 system.afterEvents.scriptEventReceive.subscribe(({ id, sourceEntity: p }) => {
   if (!p || p.typeId !== "minecraft:player" || !p.hasTag("herobrine")) return;
   if (id === "hb:menu") menu(p);
+  if (id === "hb:reset") { p.setDynamicProperty("hb_fear", undefined); p.setDynamicProperty("hb_last", undefined); for (const k of [...cooldowns.keys()]) if (k.startsWith(p.id)) cooldowns.delete(k); }
   if (id === "hb:soul") { const s = new ItemStack("minecraft:nether_star"); s.nameTag = "§4§lHerobrine's Soul"; p.getComponent("inventory").container.addItem(s); }
 });
