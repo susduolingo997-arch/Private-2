@@ -1,6 +1,6 @@
 # You Are Herobrine (MCPE / Bedrock addon)
 
-Install: open `YouAreHerobrine.mcaddon` on your device, then enable the behavior pack in your world
+Install: open `YouAreHerobrine.mcaddon` (includes the behavior pack and the Herobrine skin pack).
 (turn on **Beta APIs** in Experiments if your version asks for it).
 
 ## How to "summon" Herobrine
@@ -12,3 +12,7 @@ your name becomes Herobrine, your eyes glow, and you get night vision, speed, st
 Try the ritual again and you'll be reminded you can't summon yourself.
 
 To undo: `/tag @s remove herobrine`
+
+## Skin
+Bedrock addons can't force a player's skin, so the Herobrine skin ships as a skin pack:
+Dressing Room → Classic Skins → **You Are Herobrine** → Herobrine.

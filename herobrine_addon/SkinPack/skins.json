@@ -1,0 +1,5 @@
+{
+  "skins": [ { "localization_name": "herobrine", "geometry": "geometry.humanoid.custom", "texture": "herobrine.png", "type": "free" } ],
+  "serialize_name": "YouAreHerobrine",
+  "localization_name": "YouAreHerobrine"
+}

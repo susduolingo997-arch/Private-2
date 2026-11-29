@@ -1,0 +1,5 @@
+{
+  "format_version": 1,
+  "header": { "name": "Herobrine Skin", "uuid": "c4e6a8b0-3d5f-4b7c-8e9a-1f2d3c4b5e6f", "version": [1, 0, 0] },
+  "modules": [ { "type": "skin_pack", "uuid": "d5f7b9c1-4e6a-4c8d-9fab-2a3e4d5c6f70", "version": [1, 0, 0] } ]
+}
