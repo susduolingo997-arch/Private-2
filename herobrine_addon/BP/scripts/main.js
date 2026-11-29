@@ -145,3 +145,26 @@ system.runInterval(() => {
     p.dimension.spawnParticle("minecraft:endrod", { ...p.getHeadLocation(), y: p.getHeadLocation().y + 0.1 });
   }
 }, 20);
+
+// Backup detection: scan near players for a lit ritual (works even if the flint-and-steel event doesn't fire)
+const used = new Set();
+system.runInterval(() => {
+  for (const p of world.getPlayers()) {
+    if (p.hasTag("hb_cutscene")) continue;
+    const l = p.location, d = p.dimension;
+    for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) for (let y = -3; y <= 4; y++) {
+      const pos = { x: Math.floor(l.x) + x, y: Math.floor(l.y) + y, z: Math.floor(l.z) + z };
+      let b; try { b = d.getBlock(pos); } catch { continue; }
+      if (b?.typeId !== "minecraft:fire" && b?.typeId !== "minecraft:soul_fire") continue;
+      const base = { x: pos.x, y: pos.y - 1, z: pos.z }, key = `${base.x},${base.y},${base.z}`;
+      if (!isRitual(d, base)) continue;
+      if (used.has(key + p.id)) continue;
+      used.add(key + p.id); system.runTimeout(() => used.delete(key + p.id), 200);
+      revelation(p, base);
+    }
+  }
+}, 10);
+
+world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
+  if (initialSpawn) player.sendMessage("§4[You Are Herobrine] §7loaded. Build Gold → Mossy Cobble → Netherrack and light it.");
+});
