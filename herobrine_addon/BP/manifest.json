@@ -4,13 +4,47 @@
     "name": "You Are Herobrine",
     "description": "Try to summon Herobrine... if you can.",
     "uuid": "6f1d2a7e-3b4c-4d8e-9a01-7c2e5b9f0a11",
-    "version": [1, 0, 0],
-    "min_engine_version": [1, 21, 0]
+    "version": [
+      1,
+      1,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      21,
+      0
+    ]
   },
   "modules": [
-    { "type": "data", "uuid": "a2c4e6f8-1b3d-4f5a-8c7e-9d0b1a2c3e4f", "version": [1, 0, 0] },
-    { "type": "script", "language": "javascript", "entry": "scripts/main.js",
-      "uuid": "b3d5f7a9-2c4e-4a6b-9d8f-0e1c2b3d4f5a", "version": [1, 0, 0] }
+    {
+      "type": "data",
+      "uuid": "a2c4e6f8-1b3d-4f5a-8c7e-9d0b1a2c3e4f",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "entry": "scripts/main.js",
+      "uuid": "b3d5f7a9-2c4e-4a6b-9d8f-0e1c2b3d4f5a",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    }
   ],
-  "dependencies": [ { "module_name": "@minecraft/server", "version": "1.11.0" } ]
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "1.11.0"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": "1.2.0"
+    }
+  ]
 }

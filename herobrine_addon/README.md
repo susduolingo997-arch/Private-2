@@ -16,3 +16,8 @@ To undo: `/tag @s remove herobrine`
 ## Skin
 Bedrock addons can't force a player's skin, so the Herobrine skin ships as a skin pack:
 Dressing Room → Classic Skins → **You Are Herobrine** → Herobrine.
+
+## Powers menu
+After the cutscene you receive **Herobrine's Soul** (a nether star). Use it to open the powers menu:
+Smite, Phase Step, Wrath of the Storm, Void Slam, Aura of Terror, Vanish, Ascend, Herobrine's Mark.
+Sneak + use recasts your last power. Lost the Soul? `/scriptevent hb:soul`. Menu backup: `/scriptevent hb:menu`.

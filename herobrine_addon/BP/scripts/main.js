@@ -1,4 +1,5 @@
-import { world, system } from "@minecraft/server";
+import { world, system, ItemStack } from "@minecraft/server";
+import "./powers.js";
 
 // Ritual: Gold Block -> Mossy Cobblestone -> Netherrack (stacked), then light the netherrack.
 function isRitual(dim, pos) {
@@ -98,6 +99,10 @@ function cutscene(player, altar) {
       title(player, "§4§lYOU ARE HEROBRINE", "§fYour eyes begin to glow.", 80);
       cmd(player, "playsound mob.wither.spawn @s");
       bolt(P());
+      const soul = new ItemStack("minecraft:nether_star", 1);
+      soul.nameTag = "§4§lHerobrine's Soul";
+      soul.setLore(["§7Use to open your powers."]);
+      player.getComponent("inventory").container.addItem(soul);
     }],
     [28.2, () => shot(player, pAt(0, 25, 0.01), P(), 0)],
     [28.3, () => shot(player, pAt(0, 2.5, 6), head(), 3, Ease.inOutBack)],
@@ -107,6 +112,7 @@ function cutscene(player, altar) {
       cmd(player, "inputpermission set @s camera enabled");
       player.removeTag("hb_cutscene");
       world.sendMessage("§e" + player.name + " has realized they are §4Herobrine§e.");
+      title(player, "§4Powers unlocked", "§7Use §4Herobrine's Soul§7 to open the menu", 60);
     }],
   ]);
 }
