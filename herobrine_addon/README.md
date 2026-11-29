@@ -21,3 +21,10 @@ Dressing Room → Classic Skins → **You Are Herobrine** → Herobrine.
 After the cutscene you receive **Herobrine's Soul** (a nether star). Use it to open the powers menu:
 Smite, Phase Step, Wrath of the Storm, Void Slam, Aura of Terror, Vanish, Ascend, Herobrine's Mark.
 Sneak + use recasts your last power. Lost the Soul? `/scriptevent hb:soul`. Menu backup: `/scriptevent hb:menu`.
+
+## Fear & Ultimates
+Every kill as Herobrine gives Fear (mob +1, player +25, boss +100). Fear unlocks ultimates:
+**Eye Beam** (10), **Black Hole** (30), **APOCALYPSE** (75 — meteor shower with a camera shot).
+
+Passives: attackers may get struck by lightning (Retribution), soul-fire trail while sprinting.
+Other players in the world get haunted: whispers, cave sounds, blackouts, and lightning behind them.

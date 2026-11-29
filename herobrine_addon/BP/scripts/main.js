@@ -1,5 +1,6 @@
 import { world, system, ItemStack } from "@minecraft/server";
 import "./powers.js";
+import "./chaos.js";
 
 // Ritual: Gold Block -> Mossy Cobblestone -> Netherrack (stacked), then light the netherrack.
 function isRitual(dim, pos) {

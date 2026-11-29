@@ -9,7 +9,7 @@ const bolt = (p, l) => { try { p.dimension.spawnEntity("minecraft:lightning_bolt
 const enemies = (p, r) => p.dimension.getEntities({ location: p.location, maxDistance: r, excludeNames: [p.name], excludeTypes: ["minecraft:item", "minecraft:xp_orb", "minecraft:lightning_bolt"] });
 const parts = (p, id, l, n) => { for (let i = 0; i < n; i++) try { p.dimension.spawnParticle(id, { x: l.x + (Math.random() - .5) * 3, y: l.y + Math.random() * 2, z: l.z + (Math.random() - .5) * 3 }); } catch {} };
 
-const ABILITIES = [
+export const ABILITIES = [
   { id: "smite", name: "Smite", desc: "Call lightning wherever you look.", icon: "textures/items/trident", cd: 3,
     run(p) { const t = targetPos(p); bolt(p, t); cmd(p, "camerashake add @s 0.3 0.4 positional"); } },
   { id: "phase", name: "Phase Step", desc: "Vanish and reappear 25 blocks ahead.", icon: "textures/items/ender_pearl", cd: 4,
@@ -69,7 +69,9 @@ const ABILITIES = [
 const cooldowns = new Map(); // `${player.id}:${ability}` -> tick ready
 function remaining(p, a) { return Math.max(0, ((cooldowns.get(p.id + a.id) ?? 0) - system.currentTick) / 20); }
 
+const fearOf = (p) => p.getDynamicProperty("hb_fear") ?? 0;
 function use(p, a) {
+  if (a.fear && fearOf(p) < a.fear) { bar(p, `§8Locked — needs §4${a.fear} Fear`); return; }
   const r = remaining(p, a);
   if (r > 0) { bar(p, `§c${a.name} recharging: ${r.toFixed(1)}s`); return; }
   cooldowns.set(p.id + a.id, system.currentTick + a.cd * 20);
@@ -81,9 +83,10 @@ function use(p, a) {
 function menu(p) {
   const f = new ActionFormData()
     .title("§4§l✦ HEROBRINE ✦")
-    .body("§7You were never summoned.\n§7You were §fremembered§7.\n\n§8Choose your power:");
+    .body(`§7You were never summoned.\n§7You were §fremembered§7.\n\n§4Fear: §f${fearOf(p)}  §8(kill things to grow)\n§8Choose your power:`);
   for (const a of ABILITIES) {
     const r = remaining(p, a);
+    if (a.fear && fearOf(p) < a.fear) { f.button(`§8§l🔒 ${a.name}\n§r§8Unlocks at ${a.fear} Fear`, "textures/blocks/barrier"); continue; }
     f.button(`${r > 0 ? "§8" : "§4§l"}${a.name}\n${r > 0 ? `§c⏳ ${Math.ceil(r)}s` : "§r§7" + a.desc}`, a.icon);
   }
   f.button("§8§lAbout Me", "textures/items/book_written");
