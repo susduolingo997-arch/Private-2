@@ -24,20 +24,20 @@ DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$OUT/picture.m
 #  - a 2-frame hex flash at the time given in arg_clues.frame_flash
 #  - room tone: brown noise + 60 Hz mains hum, with an 18.4 kHz Morse tone underneath
 #    that only shows up in a spectrogram.
-read -r FLASH HEX MORSE < <(python3 - "$EP" <<'PY'
+IFS=$'\t' read -r FLASH HEX MORSE < <(python3 - "$EP" <<'PY'
 import json,sys
 e=json.load(open(sys.argv[1])); c=e["arg_clues"]; f=c["frame_flash"]
 t=sum(s["seconds"] for s in e["shots"][:f["shot"]])+f["second"]
 M={'A':'.-','B':'-...','C':'-.-.','D':'-..','E':'.','F':'..-.','G':'--.','H':'....','I':'..','J':'.---','K':'-.-','L':'.-..','M':'--','N':'-.','O':'---','P':'.--.','Q':'--.-','R':'.-.','S':'...','T':'-','U':'..-','V':'...-','W':'.--','X':'-..-','Y':'-.--','Z':'--..','0':'-----','1':'.----','2':'..---','3':'...--','4':'....-','5':'.....','6':'-....','7':'--...','8':'---..','9':'----.'}
 # morse -> ffmpeg volume expression of on/off intervals (unit 0.12 s)
-u=0.12; t0=sum(s["seconds"] for s in e["shots"][:2])+min(1,e["shots"][min(2,len(e["shots"])-1)]["seconds"]/3); parts=[]; x=t0
+u=0.12; t0=sum(s["seconds"] for s in e["shots"][:2])+min(1,e["shots"][2]["seconds"]/3) if len(e["shots"])>2 else 1.0; parts=[]; x=t0
 for w in c.get("morse","ROOM 7").split():
     for ch in w:
         for sym in M[ch]:
             d=u if sym=='.' else 3*u; parts.append(f"between(t,{x:.2f},{x+d:.2f})"); x+=d+u
         x+=2*u
     x+=4*u
-print(f"{t:.3f}", f["hex"].replace(" ","\\ "), "+".join(parts))
+print(f"{t:.3f}", f["hex"].replace(" ","\\ "), "+".join(parts) or "0", sep="\t")
 PY
 )
 ffmpeg -loglevel error -y -i "$OUT/picture.mp4" \
