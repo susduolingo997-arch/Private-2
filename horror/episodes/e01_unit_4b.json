@@ -1,66 +1,740 @@
 {
-  "id": "e01",
-  "title": "UNIT 4B",
-  "fps": 24,
-  "arg_clues": {
-    "frame_flash": {"shot": 1, "second": 9.5, "hex": "51 55 49 45 54 20 34 42"},
-    "morse": "ROOM 7",
-    "audio": "18.4 kHz tone spells the morse text under the room tone, starting 1 s into shot 2",
-    "description_field": "Upload time 03:17 every week. Episode 1 is the first of 7 numbered doors."
+ "id": "e01",
+ "title": "UNIT 4B",
+ "fps": 24,
+ "target_seconds": 600,
+ "arg_clues": {
+  "frame_flash": {
+   "shot": 9,
+   "second": 13.9,
+   "hex": "51 55 49 45 54 20 34 42"
   },
-  "shots": [
+  "morse": "ROOM 7",
+  "audio": "18.4 kHz tone spells the morse text under the room tone, starting in shot 2",
+  "description_field": "Upload time 03:17 every week. Episode 1 is the first of 7 numbered doors."
+ },
+ "shots": [
+  {
+   "name": "cold open: black corridor end, one tube buzzing",
+   "environment": "corridor",
+   "seconds": 20,
+   "mode": "locked",
+   "lens": 50,
+   "path": [
+    [
+     0,
+     14,
+     1.5
+    ]
+   ],
+   "look": [
+    0,
+    30,
+    1.3
+   ],
+   "events": [
     {
-      "name": "walk the corridor",
-      "environment": "corridor",
-      "seconds": 12,
-      "mode": "handheld",
-      "lens": 24,
-      "path": [[0, 0.5, 1.6], [0.1, 6, 1.58], [-0.1, 12, 1.6]],
-      "look": [0, 26, 1.4],
-      "events": [
-        {"type": "flicker", "light": 3, "at": 4, "dur": 2.5, "seed": 7},
-        {"type": "door", "door": "door_3", "at": 7, "dur": 4, "angle": -22}
-      ]
-    },
-    {
-      "name": "something crosses the far light",
-      "environment": "corridor",
-      "seconds": 10,
-      "mode": "locked",
-      "lens": 35,
-      "path": [[0.7, 1.0, 2.3]],
-      "look": [0, 18, 1.0],
-      "events": [
-        {"type": "shadow", "at": 5, "dur": 1.2, "from": [-1.1, 20.5, 0.9], "to": [1.1, 20.5, 0.9]},
-        {"type": "light_die", "light": 4, "at": 7.5}
-      ]
-    },
-    {
-      "name": "the stairwell keeps going down",
-      "environment": "stairwell",
-      "seconds": 10,
-      "mode": "handheld",
-      "lens": 18,
-      "path": [[0.05, 0.6, 11.6], [0.0, 0.7, 11.4]],
-      "look": [0, 1.3, 0.0],
-      "events": [
-        {"type": "light_die", "light": 0, "at": 3},
-        {"type": "light_die", "light": 1, "at": 5},
-        {"type": "light_die", "light": 2, "at": 7}
-      ]
-    },
-    {
-      "name": "the boiler door was locked yesterday",
-      "environment": "basement",
-      "seconds": 12,
-      "mode": "locked",
-      "lens": 20,
-      "path": [[-2.4, 0.4, 2.1]],
-      "look": [2.5, 2.0, 1.0],
-      "events": [
-        {"type": "flicker", "light": 0, "at": 2, "dur": 4, "seed": 3},
-        {"type": "door", "door": "door_boiler", "at": 6, "dur": 5, "angle": -35}
-      ]
+     "type": "flicker",
+     "light": 5,
+     "at": 6,
+     "dur": 3,
+     "seed": 11
     }
-  ]
+   ]
+  },
+  {
+   "name": "arrival: camera steps out of the stairwell door",
+   "environment": "corridor",
+   "seconds": 24,
+   "mode": "handheld",
+   "lens": 24,
+   "path": [
+    [
+     0,
+     0.3,
+     1.6
+    ],
+    [
+     0,
+     3,
+     1.6
+    ],
+    [
+     0.1,
+     6,
+     1.58
+    ]
+   ],
+   "look": [
+    0,
+    26,
+    1.4
+   ],
+   "events": []
+  },
+  {
+   "name": "CCTV wide, nothing happens",
+   "environment": "corridor",
+   "seconds": 40,
+   "mode": "locked",
+   "lens": 18,
+   "path": [
+    [
+     0.8,
+     0.6,
+     2.4
+    ]
+   ],
+   "look": [
+    0,
+    20,
+    0.8
+   ],
+   "events": []
+  },
+  {
+   "name": "walk past the doors, slow",
+   "environment": "corridor",
+   "seconds": 26,
+   "mode": "handheld",
+   "lens": 28,
+   "path": [
+    [
+     -0.3,
+     6,
+     1.6
+    ],
+    [
+     0.2,
+     12,
+     1.6
+    ],
+    [
+     0,
+     18,
+     1.62
+    ]
+   ],
+   "look": [
+    0,
+    29,
+    1.3
+   ],
+   "events": [
+    {
+     "type": "flicker",
+     "light": 2,
+     "at": 14,
+     "dur": 2,
+     "seed": 4
+    }
+   ]
+  },
+  {
+   "name": "hold on door 3 - it is not latched",
+   "environment": "corridor",
+   "seconds": 22,
+   "mode": "handheld",
+   "lens": 50,
+   "path": [
+    [
+     0.3,
+     8,
+     1.55
+    ],
+    [
+     0.28,
+     8.3,
+     1.55
+    ]
+   ],
+   "look": [
+    -1.0,
+    15,
+    1.1
+   ],
+   "events": [
+    {
+     "type": "door",
+     "door": "door_3",
+     "at": 12,
+     "dur": 8,
+     "angle": -10
+    }
+   ]
+  },
+  {
+   "name": "turn back: the corridor behind",
+   "environment": "corridor",
+   "seconds": 20,
+   "mode": "handheld",
+   "lens": 24,
+   "path": [
+    [
+     0,
+     18,
+     1.6
+    ],
+    [
+     0,
+     17.6,
+     1.58
+    ]
+   ],
+   "look": [
+    0,
+    0,
+    1.4
+   ],
+   "events": []
+  },
+  {
+   "name": "CCTV high corner, flicker at the far end",
+   "environment": "corridor",
+   "seconds": 24,
+   "mode": "locked",
+   "lens": 24,
+   "path": [
+    [
+     -0.8,
+     2,
+     2.45
+    ]
+   ],
+   "look": [
+    0.2,
+    24,
+    0.9
+   ],
+   "events": [
+    {
+     "type": "flicker",
+     "light": 4,
+     "at": 8,
+     "dur": 4,
+     "seed": 7
+    },
+    {
+     "type": "flicker",
+     "light": 4,
+     "at": 17,
+     "dur": 2,
+     "seed": 9
+    }
+   ]
+  },
+  {
+   "name": "door 3 is wider now",
+   "environment": "corridor",
+   "seconds": 18,
+   "mode": "locked",
+   "lens": 35,
+   "path": [
+    [
+     0.6,
+     10,
+     1.4
+    ]
+   ],
+   "look": [
+    -1.0,
+    15,
+    1.0
+   ],
+   "events": [
+    {
+     "type": "door",
+     "door": "door_3",
+     "at": 4,
+     "dur": 10,
+     "angle": -14
+    }
+   ]
+  },
+  {
+   "name": "long hold. the hum changes",
+   "environment": "corridor",
+   "seconds": 26,
+   "mode": "locked",
+   "lens": 35,
+   "path": [
+    [
+     0,
+     1,
+     1.5
+    ]
+   ],
+   "look": [
+    0,
+    28,
+    1.5
+   ],
+   "events": []
+  },
+  {
+   "name": "something crosses the far light",
+   "environment": "corridor",
+   "seconds": 26,
+   "mode": "locked",
+   "lens": 35,
+   "path": [
+    [
+     0.7,
+     1,
+     2.3
+    ]
+   ],
+   "look": [
+    0,
+    18,
+    1.0
+   ],
+   "events": [
+    {
+     "type": "shadow",
+     "at": 12,
+     "dur": 1.4,
+     "from": [
+      -1.1,
+      20.5,
+      0.9
+     ],
+     "to": [
+      1.1,
+      20.5,
+      0.9
+     ]
+    }
+   ]
+  },
+  {
+   "name": "camera retreats, handheld, fast breathing",
+   "environment": "corridor",
+   "seconds": 18,
+   "mode": "handheld",
+   "lens": 20,
+   "path": [
+    [
+     0,
+     14,
+     1.6
+    ],
+    [
+     0,
+     8,
+     1.55
+    ],
+    [
+     0,
+     3,
+     1.5
+    ]
+   ],
+   "look": [
+    0,
+    22,
+    1.3
+   ],
+   "events": [
+    {
+     "type": "light_die",
+     "light": 5,
+     "at": 9
+    }
+   ]
+  },
+  {
+   "name": "lights going out toward the camera",
+   "environment": "corridor",
+   "seconds": 30,
+   "mode": "locked",
+   "lens": 24,
+   "path": [
+    [
+     0,
+     0.6,
+     1.7
+    ]
+   ],
+   "look": [
+    0,
+    25,
+    1.3
+   ],
+   "events": [
+    {
+     "type": "light_die",
+     "light": 4,
+     "at": 6
+    },
+    {
+     "type": "light_die",
+     "light": 3,
+     "at": 12
+    },
+    {
+     "type": "light_die",
+     "light": 2,
+     "at": 18
+    },
+    {
+     "type": "light_die",
+     "light": 1,
+     "at": 24
+    }
+   ]
+  },
+  {
+   "name": "one lamp left; door 5 closes by itself",
+   "environment": "corridor",
+   "seconds": 22,
+   "mode": "locked",
+   "lens": 28,
+   "path": [
+    [
+     0.5,
+     4,
+     1.6
+    ]
+   ],
+   "look": [
+    0,
+    22,
+    1.0
+   ],
+   "events": [
+    {
+     "type": "door",
+     "door": "door_5",
+     "at": 8,
+     "dur": 6,
+     "angle": 8
+    }
+   ]
+  },
+  {
+   "name": "into the stairwell, looking down the gap",
+   "environment": "stairwell",
+   "seconds": 24,
+   "mode": "handheld",
+   "lens": 18,
+   "path": [
+    [
+     0.05,
+     0.6,
+     11.6
+    ],
+    [
+     0,
+     0.7,
+     11.4
+    ]
+   ],
+   "look": [
+    0,
+    1.3,
+    0
+   ],
+   "events": []
+  },
+  {
+   "name": "descending, landing 3",
+   "environment": "stairwell",
+   "seconds": 22,
+   "mode": "handheld",
+   "lens": 22,
+   "path": [
+    [
+     0.9,
+     1.8,
+     9.6
+    ],
+    [
+     -0.8,
+     1.6,
+     8.0
+    ]
+   ],
+   "look": [
+    0,
+    3.4,
+    6.0
+   ],
+   "events": [
+    {
+     "type": "flicker",
+     "light": 2,
+     "at": 10,
+     "dur": 3,
+     "seed": 5
+    }
+   ]
+  },
+  {
+   "name": "landing 2: the bulb below is already dead",
+   "environment": "stairwell",
+   "seconds": 22,
+   "mode": "handheld",
+   "lens": 24,
+   "path": [
+    [
+     0.85,
+     2.2,
+     6.6
+    ],
+    [
+     0.8,
+     2.4,
+     6.4
+    ]
+   ],
+   "look": [
+    0,
+    3.0,
+    3.0
+   ],
+   "events": [
+    {
+     "type": "light_die",
+     "light": 1,
+     "at": 2
+    }
+   ]
+  },
+  {
+   "name": "looking back up: lights die above",
+   "environment": "stairwell",
+   "seconds": 22,
+   "mode": "locked",
+   "lens": 18,
+   "path": [
+    [
+     0,
+     1.2,
+     1.2
+    ]
+   ],
+   "look": [
+    0,
+    1.6,
+    12
+   ],
+   "events": [
+    {
+     "type": "light_die",
+     "light": 3,
+     "at": 6
+    },
+    {
+     "type": "light_die",
+     "light": 2,
+     "at": 13
+    }
+   ]
+  },
+  {
+   "name": "ground floor fire door, ajar",
+   "environment": "stairwell",
+   "seconds": 22,
+   "mode": "locked",
+   "lens": 30,
+   "path": [
+    [
+     0.6,
+     1.2,
+     1.5
+    ]
+   ],
+   "look": [
+    -0.2,
+    3.9,
+    1.0
+   ],
+   "events": [
+    {
+     "type": "door",
+     "door": "door_fire",
+     "at": 10,
+     "dur": 6,
+     "angle": -18
+    }
+   ]
+  },
+  {
+   "name": "basement: tube light warming up",
+   "environment": "basement",
+   "seconds": 28,
+   "mode": "locked",
+   "lens": 20,
+   "path": [
+    [
+     -2.4,
+     0.4,
+     2.1
+    ]
+   ],
+   "look": [
+    1.5,
+    4.5,
+    0.8
+   ],
+   "events": [
+    {
+     "type": "flicker",
+     "light": 0,
+     "at": 1,
+     "dur": 6,
+     "seed": 3
+    }
+   ]
+  },
+  {
+   "name": "washers, still",
+   "environment": "basement",
+   "seconds": 22,
+   "mode": "handheld",
+   "lens": 35,
+   "path": [
+    [
+     -1.5,
+     2.8,
+     1.5
+    ],
+    [
+     -1.3,
+     3.0,
+     1.45
+    ]
+   ],
+   "look": [
+    -1.2,
+    5.6,
+    0.5
+   ],
+   "events": []
+  },
+  {
+   "name": "the drain",
+   "environment": "basement",
+   "seconds": 18,
+   "mode": "handheld",
+   "lens": 50,
+   "path": [
+    [
+     0.3,
+     2.2,
+     1.3
+    ],
+    [
+     0.35,
+     2.3,
+     1.25
+    ]
+   ],
+   "look": [
+    0.5,
+    3,
+    0
+   ],
+   "events": []
+  },
+  {
+   "name": "the boiler door was locked yesterday",
+   "environment": "basement",
+   "seconds": 30,
+   "mode": "locked",
+   "lens": 20,
+   "path": [
+    [
+     -2.4,
+     0.4,
+     2.1
+    ]
+   ],
+   "look": [
+    2.5,
+    2.0,
+    1.0
+   ],
+   "events": [
+    {
+     "type": "flicker",
+     "light": 0,
+     "at": 8,
+     "dur": 3,
+     "seed": 13
+    },
+    {
+     "type": "door",
+     "door": "door_boiler",
+     "at": 16,
+     "dur": 9,
+     "angle": -35
+    }
+   ]
+  },
+  {
+   "name": "closer to the boiler door",
+   "environment": "basement",
+   "seconds": 24,
+   "mode": "handheld",
+   "lens": 28,
+   "path": [
+    [
+     -1.0,
+     1.8,
+     1.6
+    ],
+    [
+     0.4,
+     1.6,
+     1.55
+    ],
+    [
+     1.4,
+     1.4,
+     1.5
+    ]
+   ],
+   "look": [
+    3.2,
+    1.2,
+    1.0
+   ],
+   "events": []
+  },
+  {
+   "name": "the light dies. dark room tone to the end",
+   "environment": "basement",
+   "seconds": 50,
+   "mode": "locked",
+   "lens": 20,
+   "path": [
+    [
+     -2.4,
+     0.4,
+     2.1
+    ]
+   ],
+   "look": [
+    2.5,
+    2.0,
+    1.0
+   ],
+   "events": [
+    {
+     "type": "flicker",
+     "light": 0,
+     "at": 3,
+     "dur": 3,
+     "seed": 21
+    },
+    {
+     "type": "light_die",
+     "light": 0,
+     "at": 6
+    }
+   ]
+  }
+ ]
 }

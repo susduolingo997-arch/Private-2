@@ -4,6 +4,8 @@ import json, sys
 ep = json.load(open(sys.argv[1]))
 n = int(sys.argv[2]) if len(sys.argv) > 2 else 24
 fps = ep.get("fps", 24)
+total_frames = sum(int(s["seconds"] * fps) for s in ep["shots"])
+n = max(n, -(-total_frames // (250 - len(ep["shots"]))))  # GitHub caps a matrix at 256 jobs; per-shot rounding adds up to 1 each
 inc = []
 for i, s in enumerate(ep["shots"]):
     total = int(s["seconds"] * fps)
