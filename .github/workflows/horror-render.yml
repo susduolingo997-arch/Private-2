@@ -1,0 +1,76 @@
+name: Render horror episode
+
+# Splits an episode into frame chunks and renders them on many runners in parallel
+# (GitHub runs ~20 jobs at once), then stitches the mp4 and ARG layer in one job.
+on:
+  workflow_dispatch:
+    inputs:
+      episode:
+        description: Episode JSON
+        default: horror/episodes/e01_unit_4b.json
+      quality:
+        description: draft (540p, 16 spp) or final (1080p, 256 spp)
+        type: choice
+        options: [draft, final]
+        default: draft
+      frames_per_job:
+        description: Frames per render job (smaller = more parallel)
+        default: "24"
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: m
+        run: echo "matrix=$(python3 horror/shards.py '${{ inputs.episode }}' '${{ inputs.frames_per_job }}')" >> "$GITHUB_OUTPUT"
+
+  render:
+    needs: plan
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender
+        run: |
+          # Official build: includes OpenImageDenoise, so denoising cuts samples needed
+          curl -sL https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz | tar xJ
+          echo "$PWD/blender-4.2.3-linux-x64" >> "$GITHUB_PATH"
+          sudo apt-get update && sudo apt-get install -y libegl1 libxkbcommon0 libsm6 libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1
+      - name: Render frames ${{ matrix.start }}-${{ matrix.end }} of shot ${{ matrix.shot }}
+        run: |
+          Q=""; [ "${{ inputs.quality }}" = draft ] && Q="--preview --samples 16"
+          blender -b --factory-startup -P horror/render.py -- '${{ inputs.episode }}' frames \
+            --shot ${{ matrix.shot }} --range ${{ matrix.start }} ${{ matrix.end }} $Q
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ matrix.shot }}-${{ matrix.start }}
+          path: frames/
+          retention-days: 2
+
+  assemble:
+    needs: render
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frames-*
+          merge-multiple: true
+          path: frames
+      - name: Stitch video + ARG layer
+        run: |
+          ID=$(python3 -c "import json;print(json.load(open('${{ inputs.episode }}'))['id'])")
+          mkdir -p build/horror/$ID && mv frames build/horror/$ID/frames
+          SKIP_RENDER=1 horror/build.sh '${{ inputs.episode }}'
+          echo "ID=$ID" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: episode-${{ env.ID }}
+          path: build/horror/${{ env.ID }}/${{ env.ID }}.mp4
