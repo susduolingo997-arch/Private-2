@@ -21,6 +21,10 @@ def args():
     if "--range" in a:  # render only frames A..B of the shot (CI sharding)
         i = a.index("--range")
         RANGE = (int(a[i + 1]), int(a[i + 2]))
+    global RES
+    if "--res" in a:
+        i = a.index("--res")
+        RES = (int(a[i + 1]), int(a[i + 2]))
     if "--samples" in a:  # override for quick drafts on slow machines
         SAMPLES = int(a[a.index("--samples") + 1])
     return a[0], a[1], "--preview" in a, shot, still
@@ -278,6 +282,8 @@ def setup_render(out, preview, fps, frames, tag):
         sc.cycles.samples = SAMPLES
     sc.cycles.max_bounces = 8
     sc.render.resolution_x, sc.render.resolution_y = (960, 540) if preview else (1920, 1080)
+    if RES:
+        sc.render.resolution_x, sc.render.resolution_y = RES
     sc.render.fps = fps
     sc.frame_start, sc.frame_end = 1, frames
     sc.render.use_motion_blur = True
@@ -366,5 +372,6 @@ def main():
 
 M = {}
 SAMPLES = None
+RES = None
 RANGE = None
 main()

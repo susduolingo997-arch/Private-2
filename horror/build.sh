@@ -30,7 +30,7 @@ e=json.load(open(sys.argv[1])); c=e["arg_clues"]; f=c["frame_flash"]
 t=sum(s["seconds"] for s in e["shots"][:f["shot"]])+f["second"]
 M={'A':'.-','B':'-...','C':'-.-.','D':'-..','E':'.','F':'..-.','G':'--.','H':'....','I':'..','J':'.---','K':'-.-','L':'.-..','M':'--','N':'-.','O':'---','P':'.--.','Q':'--.-','R':'.-.','S':'...','T':'-','U':'..-','V':'...-','W':'.--','X':'-..-','Y':'-.--','Z':'--..','0':'-----','1':'.----','2':'..---','3':'...--','4':'....-','5':'.....','6':'-....','7':'--...','8':'---..','9':'----.'}
 # morse -> ffmpeg volume expression of on/off intervals (unit 0.12 s)
-u=0.12; t0=sum(s["seconds"] for s in e["shots"][:2])+min(1,e["shots"][2]["seconds"]/3); parts=[]; x=t0
+u=0.12; t0=sum(s["seconds"] for s in e["shots"][:2])+min(1,e["shots"][min(2,len(e["shots"])-1)]["seconds"]/3); parts=[]; x=t0
 for w in c.get("morse","ROOM 7").split():
     for ch in w:
         for sym in M[ch]:
