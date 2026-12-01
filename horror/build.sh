@@ -7,11 +7,12 @@ ID=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['id'])" "$EP
 OUT="build/horror/$ID"; mkdir -p "$OUT/frames"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 N=$(python3 -c "import json,sys;print(len(json.load(open(sys.argv[1]))['shots']))" "$EP")
+FPS=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('fps',24))" "$EP")
 run() { if [ -z "${DISPLAY:-}" ] && command -v xvfb-run >/dev/null; then xvfb-run -a "$@"; else "$@"; fi; }
 
 for ((i=0; i<N; i++)); do
   run blender -b --factory-startup -P "$HERE/render.py" -- "$EP" "$OUT/frames" --shot "$i" "$@"
-  ffmpeg -loglevel error -y -framerate 24 -i "$OUT/frames/shot$(printf %02d $i)_%04d.png" \
+  ffmpeg -loglevel error -y -framerate "$FPS" -i "$OUT/frames/shot$(printf %02d $i)_%04d.png" \
     -vf "noise=alls=7:allf=t,eq=saturation=0.85" -c:v libx264 -crf 17 -pix_fmt yuv420p "$OUT/shot$i.mp4"
   echo "file 'shot$i.mp4'" >> "$OUT/list.tmp"
 done
@@ -29,7 +30,7 @@ e=json.load(open(sys.argv[1])); c=e["arg_clues"]; f=c["frame_flash"]
 t=sum(s["seconds"] for s in e["shots"][:f["shot"]])+f["second"]
 M={'A':'.-','B':'-...','C':'-.-.','D':'-..','E':'.','F':'..-.','G':'--.','H':'....','I':'..','J':'.---','K':'-.-','L':'.-..','M':'--','N':'-.','O':'---','P':'.--.','Q':'--.-','R':'.-.','S':'...','T':'-','U':'..-','V':'...-','W':'.--','X':'-..-','Y':'-.--','Z':'--..','0':'-----','1':'.----','2':'..---','3':'...--','4':'....-','5':'.....','6':'-....','7':'--...','8':'---..','9':'----.'}
 # morse -> ffmpeg volume expression of on/off intervals (unit 0.12 s)
-u=0.12; t0=sum(s["seconds"] for s in e["shots"][:2])+1; parts=[]; x=t0
+u=0.12; t0=sum(s["seconds"] for s in e["shots"][:2])+min(1,e["shots"][2]["seconds"]/3); parts=[]; x=t0
 for w in c.get("morse","ROOM 7").split():
     for ch in w:
         for sym in M[ch]:
@@ -44,6 +45,6 @@ ffmpeg -loglevel error -y -i "$OUT/picture.mp4" \
   -f lavfi -t "$DUR" -i "sine=f=60:r=48000" \
   -f lavfi -t "$DUR" -i "sine=f=18400:r=48000" \
   -filter_complex "[2]volume=0.05[h];[3]volume='0.02*($MORSE)':eval=frame[m];[1][h][m]amix=3:normalize=0,lowpass=f=20000[a];\
-[0]drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf:text=$HEX:fontcolor=white@0.9:fontsize=h/14:x=(w-tw)/2:y=(h-th)/2:box=1:boxcolor=black:enable='between(t,$FLASH,$FLASH+0.084)'[v]" \
+[0]drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf:text=$HEX:fontcolor=white@0.9:fontsize=h/14:x=(w-tw)/2:y=(h-th)/2:box=1:boxcolor=black:enable='between(t,$FLASH,$FLASH+2/$FPS)'[v]" \
   -map "[v]" -map "[a]" -c:v libx264 -crf 17 -pix_fmt yuv420p -c:a aac -b:a 192k "$OUT/$ID.mp4"
 echo "done: $OUT/$ID.mp4"

@@ -17,6 +17,9 @@ def args():
     a = sys.argv[sys.argv.index("--") + 1:]
     shot = int(a[a.index("--shot") + 1]) if "--shot" in a else None
     still = int(a[a.index("--still") + 1]) if "--still" in a else None
+    global SAMPLES
+    if "--samples" in a:  # override for quick drafts on slow machines
+        SAMPLES = int(a[a.index("--samples") + 1])
     return a[0], a[1], "--preview" in a, shot, still
 
 
@@ -268,6 +271,8 @@ def setup_render(out, preview, fps, frames, tag):
     sc.cycles.use_denoising = bool(has_oidn)
     if not has_oidn:
         sc.cycles.samples *= 2
+    if SAMPLES:
+        sc.cycles.samples = SAMPLES
     sc.cycles.max_bounces = 8
     sc.render.resolution_x, sc.render.resolution_y = (960, 540) if preview else (1920, 1080)
     sc.render.fps = fps
@@ -354,4 +359,5 @@ def main():
 
 
 M = {}
+SAMPLES = None
 main()
