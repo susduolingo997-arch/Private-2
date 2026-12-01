@@ -17,7 +17,10 @@ def args():
     a = sys.argv[sys.argv.index("--") + 1:]
     shot = int(a[a.index("--shot") + 1]) if "--shot" in a else None
     still = int(a[a.index("--still") + 1]) if "--still" in a else None
-    global SAMPLES
+    global SAMPLES, RANGE
+    if "--range" in a:  # render only frames A..B of the shot (CI sharding)
+        i = a.index("--range")
+        RANGE = (int(a[i + 1]), int(a[i + 2]))
     if "--samples" in a:  # override for quick drafts on slow machines
         SAMPLES = int(a[a.index("--samples") + 1])
     return a[0], a[1], "--preview" in a, shot, still
@@ -355,9 +358,13 @@ def main():
             bpy.context.scene.render.filepath += f"{still:04d}.png"
             bpy.ops.render.render(write_still=True)
         else:
+            if RANGE:
+                sc = bpy.context.scene
+                sc.frame_start, sc.frame_end = RANGE[0], min(RANGE[1], frames)
             bpy.ops.render.render(animation=True)
 
 
 M = {}
 SAMPLES = None
+RANGE = None
 main()

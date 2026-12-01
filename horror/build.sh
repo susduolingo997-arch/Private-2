@@ -11,7 +11,7 @@ FPS=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('fps',2
 run() { if [ -z "${DISPLAY:-}" ] && command -v xvfb-run >/dev/null; then xvfb-run -a "$@"; else "$@"; fi; }
 
 for ((i=0; i<N; i++)); do
-  run blender -b --factory-startup -P "$HERE/render.py" -- "$EP" "$OUT/frames" --shot "$i" "$@"
+  [ -n "${SKIP_RENDER:-}" ] || run blender -b --factory-startup -P "$HERE/render.py" -- "$EP" "$OUT/frames" --shot "$i" "$@"
   ffmpeg -loglevel error -y -framerate "$FPS" -i "$OUT/frames/shot$(printf %02d $i)_%04d.png" \
     -vf "noise=alls=7:allf=t,eq=saturation=0.85" -c:v libx264 -crf 17 -pix_fmt yuv420p "$OUT/shot$i.mp4"
   echo "file 'shot$i.mp4'" >> "$OUT/list.tmp"
