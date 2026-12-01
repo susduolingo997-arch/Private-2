@@ -1,0 +1,66 @@
+{
+  "id": "e01",
+  "title": "UNIT 4B",
+  "fps": 24,
+  "arg_clues": {
+    "frame_flash": {"shot": 1, "second": 9.5, "hex": "51 55 49 45 54 20 34 42"},
+    "morse": "ROOM 7",
+    "audio": "18.4 kHz tone spells the morse text under the room tone, starting 1 s into shot 2",
+    "description_field": "Upload time 03:17 every week. Episode 1 is the first of 7 numbered doors."
+  },
+  "shots": [
+    {
+      "name": "walk the corridor",
+      "environment": "corridor",
+      "seconds": 12,
+      "mode": "handheld",
+      "lens": 24,
+      "path": [[0, 0.5, 1.6], [0.1, 6, 1.58], [-0.1, 12, 1.6]],
+      "look": [0, 26, 1.4],
+      "events": [
+        {"type": "flicker", "light": 3, "at": 4, "dur": 2.5, "seed": 7},
+        {"type": "door", "door": "door_3", "at": 7, "dur": 4, "angle": -22}
+      ]
+    },
+    {
+      "name": "something crosses the far light",
+      "environment": "corridor",
+      "seconds": 10,
+      "mode": "locked",
+      "lens": 35,
+      "path": [[0.7, 1.0, 2.3]],
+      "look": [0, 18, 1.0],
+      "events": [
+        {"type": "shadow", "at": 5, "dur": 1.2, "from": [-1.1, 20.5, 0.9], "to": [1.1, 20.5, 0.9]},
+        {"type": "light_die", "light": 4, "at": 7.5}
+      ]
+    },
+    {
+      "name": "the stairwell keeps going down",
+      "environment": "stairwell",
+      "seconds": 10,
+      "mode": "handheld",
+      "lens": 18,
+      "path": [[0.05, 0.6, 11.6], [0.0, 0.7, 11.4]],
+      "look": [0, 1.3, 0.0],
+      "events": [
+        {"type": "light_die", "light": 0, "at": 3},
+        {"type": "light_die", "light": 1, "at": 5},
+        {"type": "light_die", "light": 2, "at": 7}
+      ]
+    },
+    {
+      "name": "the boiler door was locked yesterday",
+      "environment": "basement",
+      "seconds": 12,
+      "mode": "locked",
+      "lens": 20,
+      "path": [[-2.4, 0.4, 2.1]],
+      "look": [2.5, 2.0, 1.0],
+      "events": [
+        {"type": "flicker", "light": 0, "at": 2, "dur": 4, "seed": 3},
+        {"type": "door", "door": "door_boiler", "at": 6, "dur": 5, "angle": -35}
+      ]
+    }
+  ]
+}
