@@ -26,7 +26,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sudo mkdir -p /mnt/frames && sudo chown "$USER" /mnt/frames && ln -s /mnt/frames frames
+          sudo mkdir -p /mnt/frames /mnt/dl && sudo chown "$USER" /mnt/frames /mnt/dl && ln -s /mnt/frames frames
           R='${{ inputs.run_id }}'; REPO='${{ github.repository }}'; : > ids.txt
           # page manually: the artifact list is capped per page
           for p in 1 2 3 4; do
@@ -35,8 +35,8 @@ jobs:
           done
           sort -u ids.txt -o ids.txt; echo "$(wc -l < ids.txt) frame artifacts"
           while read -r id; do
-            for t in 1 2 3; do gh api "repos/$REPO/actions/artifacts/$id/zip" > /mnt/a.zip && break; sleep 10; done
-            unzip -qo /mnt/a.zip -d /mnt/frames && rm /mnt/a.zip
+            for t in 1 2 3; do gh api "repos/$REPO/actions/artifacts/$id/zip" > /mnt/dl/a.zip && break; sleep 10; [ "$t" = 3 ] && exit 1; done
+            unzip -qo /mnt/dl/a.zip -d /mnt/frames || exit 1; rm /mnt/dl/a.zip
           done < ids.txt
           df -h /mnt
       - name: Check every frame is present
