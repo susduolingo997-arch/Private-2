@@ -1,0 +1,53 @@
+name: Assemble horror episode
+
+# Stitch frames already rendered by a "Render horror episode" run into the mp4,
+# using the build script on this branch. Nothing is re-rendered.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: ID of the render run whose frames to use
+        required: true
+      episode:
+        description: Episode JSON
+        default: horror/episodes/e01_unit_4b.json
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  assemble:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frames-*
+          merge-multiple: true
+          path: frames
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Check every frame is present
+        run: |
+          python3 - '${{ inputs.episode }}' <<'PY'
+          import json, os, sys
+          e = json.load(open(sys.argv[1])); fps = e.get("fps", 24); missing = []
+          for i, s in enumerate(e["shots"]):
+              for f in range(1, int(s["seconds"] * fps) + 1):
+                  if not os.path.exists(f"frames/shot{i:02d}_{f:04d}.png"):
+                      missing.append(f"shot{i:02d}_{f:04d}")
+          print(f"{len(missing)} frames missing", missing[:10])
+          sys.exit(1 if missing else 0)
+          PY
+      - name: Stitch video + ARG layer
+        run: |
+          ID=$(python3 -c "import json;print(json.load(open('${{ inputs.episode }}'))['id'])")
+          mkdir -p build/horror/$ID && mv frames build/horror/$ID/frames
+          SKIP_RENDER=1 horror/build.sh '${{ inputs.episode }}'
+          echo "ID=$ID" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: episode-${{ env.ID }}
+          path: build/horror/${{ env.ID }}/${{ env.ID }}.mp4
