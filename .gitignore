@@ -3,3 +3,4 @@ __pycache__/
 *.pyc
 *.blend1
 *.mp4
+pc_render_prompt.txt
