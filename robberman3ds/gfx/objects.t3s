@@ -1,0 +1,21 @@
+--atlas -f rgba8888 -z auto
+sprites/objects/loot.png
+sprites/objects/bush0.png
+sprites/objects/bush0_rus0.png
+sprites/objects/bush0_rus1.png
+sprites/objects/bush0_rus2.png
+sprites/objects/bush0_rus3.png
+sprites/objects/bush1.png
+sprites/objects/bush1_rus0.png
+sprites/objects/bush1_rus1.png
+sprites/objects/bush1_rus2.png
+sprites/objects/bush1_rus3.png
+sprites/objects/eyesR.png
+sprites/objects/eyesL.png
+sprites/objects/eyes_blink.png
+sprites/objects/tree0.png
+sprites/objects/tree1.png
+sprites/objects/tree_head.png
+sprites/objects/spot.png
+sprites/objects/dronelight.png
+sprites/objects/glow.png

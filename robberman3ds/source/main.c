@@ -224,7 +224,7 @@ static void draw_vehicle(const Area *a, bool open, float t)
 	if (open) otext(x, y - TS * 1.25f, .4f, GREEN, 1, "GO!");
 }
 
-/* ------------------------------------------------------------ world */
+/* ------------------------------------------------------------ tiles */
 static void draw_tiles(const AreaDef *d, const Area *a, float t)
 {
 	const Theme *th = &THEMES[d->theme];
@@ -241,118 +241,258 @@ static void draw_tiles(const AreaDef *d, const Area *a, float t)
 		}
 }
 
-static void draw_world(float t)
+/* ------------------------------------------------------------ world */
+/* Everything here mirrors draw() in the original game. Coordinates are in the
+ * original's world pixels (32 per tile) and scaled by AS to the 3DS. */
+#include "art.h"
+#define AS (TS / 32.0f)
+#define T32 32.0f
+static C2D_SpriteSheet sheets[NUM_SHEETS];
+static C2D_SpriteSheet bgs[MAX_AREAS];
+static int bgLevel = -1;
+static C2D_SpriteSheet prevBg;
+static int prevLevel = -1;
+
+static void art_init(void)
 {
-	Area *a = &G.areas[G.ai];
-	layout(a);
-	float shx = 0, shy = 0;
-	if (G.shake > 0) { shx = (rand() % 5 - 2) * G.shake * 6; shy = (rand() % 5 - 2) * G.shake * 6; OX += shx; OY += shy; }
-	const Theme *th = &THEMES[a->theme];
-	draw_tiles(a->def, a, t);
-	/* portals */
-	for (int i = 0; i < a->nportals; i++) {
-		Portal *p = &a->portals[i];
-		float x = SX(p->x), y = SY(p->y);
-		rect(x + 2, y + 2, TS - 4, TS - 4, RGBA(255, 200, 61, 110 + 60 * sinf(t * 4)));
-		otext(x + TS / 2, y + 1, .42f, WHITE, 1, p->dir > 0 ? ">" : "<");
+	for (int i = 0; i < NUM_SHEETS; i++) sheets[i] = C2D_SpriteSheetLoad(SHEET_FILES[i]);
+}
+
+static C2D_SpriteSheet load_bg(int level, int area)
+{
+	char p[48];
+	snprintf(p, sizeof p, "romfs:/gfx/bg_%02d_%d.t3x", level, area);
+	return C2D_SpriteSheetLoad(p);
+}
+
+static void ensure_bgs(void)
+{
+	if (bgLevel == G.level) return;
+	for (int i = 0; i < MAX_AREAS; i++) if (bgs[i]) { C2D_SpriteSheetFree(bgs[i]); bgs[i] = NULL; }
+	for (int i = 0; i < G.nareas; i++) bgs[i] = load_bg(G.level, i);
+	bgLevel = G.level;
+}
+
+static float artScale = 1;
+static void art(int id, float x, float y, int face, float alpha)
+{
+	const ArtRef *r = &ART[id];
+	if (!sheets[r->sheet]) return;
+	C2D_Image img = C2D_SpriteSheetGetImage(sheets[r->sheet], r->idx);
+	C2D_ImageTint tint;
+	if (alpha < 1) C2D_AlphaImageTint(&tint, alpha);
+	float k = artScale;
+	if (k == 1) { x = floorf(x + .5f); y = floorf(y + .5f); }
+	if (face >= 0) C2D_DrawImageAt(img, x - r->ax * k, y - r->ay * k, 0.5f, alpha < 1 ? &tint : NULL, k, k);
+	else C2D_DrawImageAt(img, x + r->ax * k, y - r->ay * k, 0.5f, alpha < 1 ? &tint : NULL, -k, k);
+}
+
+/* world-pixel drawing helpers */
+#define WXp(x) (OX + (x) * AS)
+#define WYp(y) (OY + (y) * AS)
+static void fr(float x, float y, float w, float h, u32 c) { rect(WXp(x), WYp(y), w * AS, h * AS, c); }
+static void fc(float x, float y, float r, u32 c) { circ(WXp(x), WYp(y), r * AS, c); }
+static void fe(float x, float y, float rx, float ry, u32 c) { ell(WXp(x), WYp(y), rx * AS, ry * AS, c); }
+static void arc(float x, float y, float r, float a0, float a1, float w, u32 c)
+{
+	int n = (int)(fabsf(a1 - a0) / .2f) + 1;
+	for (int i = 0; i < n; i++) {
+		float b0 = a0 + (a1 - a0) * i / n, b1 = a0 + (a1 - a0) * (i + 1) / n;
+		C2D_DrawLine(WXp(x + cosf(b0) * r), WYp(y + sinf(b0) * r), c, WXp(x + cosf(b1) * r), WYp(y + sinf(b1) * r), c, w * AS, 0.5f);
 	}
-	/* lasers */
-	for (int i = 0; i < a->nlasers; i++) {
-		Laser *l = &a->lasers[i];
-		float x = SX(l->x), y = SY(l->y);
-		rect(x + (l->hz ? 0 : TS / 2 - 2), y + (l->hz ? TS / 2 - 2 : 0), l->hz ? 3 : 4, l->hz ? 4 : 3, RGBA(60, 60, 70, 255));
-		if (l->on) {
-			if (l->hz) rect(x, y + TS / 2 - 1, TS, 2, RGBA(255, 60, 60, 220));
-			else rect(x + TS / 2 - 1, y, 2, TS, RGBA(255, 60, 60, 220));
+}
+static void quad(float cx, float cy, float ang, float x0, float y0, float w, float h, u32 c)
+{
+	float cs = cosf(ang), sn = sinf(ang), px[4] = {x0, x0 + w, x0 + w, x0}, py[4] = {y0, y0, y0 + h, y0 + h}, X[4], Y[4];
+	for (int i = 0; i < 4; i++) { X[i] = WXp(cx + px[i] * cs - py[i] * sn); Y[i] = WYp(cy + px[i] * sn + py[i] * cs); }
+	tri(X[0], Y[0], X[1], Y[1], X[2], Y[2], c); tri(X[0], Y[0], X[2], Y[2], X[3], Y[3], c);
+}
+
+static int walk_frame(float t, float rate) { float per = 6.2831853f / rate; int f = (int)(fmodf(t, per) / per * WALK_FRAMES); return f < 0 ? 0 : f % WALK_FRAMES; }
+
+/* sight cone clipped by walls, like the original raycast */
+static void cone(const Area *a, float ox, float oy, float ang, float half, float maxr, u32 col)
+{
+	float px[13], py[13];
+	for (int k = 0; k <= 12; k++) {
+		float an = ang - half + 2 * half * k / 12, r = 0;
+		while (r < maxr) {
+			r += .2f;
+			float xx = ox + cosf(an) * r, yy = oy + sinf(an) * r;
+			if (xx < 0 || yy < 0 || xx >= a->w || yy >= a->h || a->g[(int)yy][(int)xx] >= 1) break;
 		}
+		px[k] = WXp((ox + cosf(an) * r) * T32); py[k] = WYp((oy + sinf(an) * r) * T32);
 	}
-	/* loot */
-	for (int i = 0; i < a->nloot; i++) {
-		Loot *l = &a->loot[i];
-		if (l->got) continue;
-		float x = SX(l->x + .5f), y = SY(l->y + .5f) + sinf(l->b * 3) * 1.5f;
-		circ(x, y, 9, RGBA(255, 216, 74, 50));
-		circ(x, y + 1, 6, RGBA(185, 130, 63, 255));
-		rect(x - 2, y - 7, 4, 3, RGBA(138, 92, 38, 255));
-		text(x, y - 5, .38f, RGBA(255, 224, 138, 255), 1, "$");
+	float cx = WXp(ox * T32), cy = WYp(oy * T32);
+	for (int k = 0; k < 12; k++) tri(cx, cy, px[k], py[k], px[k + 1], py[k + 1], col);
+}
+
+static void draw_robber_at(float x, float y, int face, float t, bool moving, int sack, int skin)
+{
+	/* x,y in screen px */
+	if (sack) {
+		float b = moving ? fabsf(sinf(t * 12)) * 2.2f : 0;
+		art(ART_SACK1 + (sack < 6 ? sack : 6) - 1, x, y - b * AS, face, 1);
 	}
-	/* gates */
+	int base = ART_ROBBER_CLASSIC_IDLE + skin * (WALK_FRAMES + 1);
+	art(moving ? base + 1 + walk_frame(t, 12) : base, x, y, face, 1);
+}
+
+static void draw_enemy_sprite(const Enemy *e)
+{
+	float x = SX(e->x), y = SY(e->y);
+	bool mv = e->stun <= 0 && !e->waiting;
+	int base = e->type == EN_DOG ? ART_DOG_IDLE : e->type == EN_GUARD ? ART_GUARD_IDLE : ART_COP_IDLE;
+	art(mv ? base + 1 + walk_frame(e->anim, e->type == EN_DOG ? 16 : 10) : base, x, y, e->face, 1);
+	float ty = e->type == EN_DOG ? y - 2 * AS : y;
+	if (e->stun > 0) {
+		for (int k = 0; k < 3; k++) { float a = e->anim * 5 + k * 2.1f; art(ART_STAR, x + cosf(a) * 9 * AS, ty + (-22 + sinf(a) * 3) * AS, 1, 1); }
+	} else if (G.state == ST_PLAY) {
+		if (e->waiting || e->mode == 2) art(ART_TAG_SEARCH, x, ty - 23 * AS, 1, 1);
+		else if (e->mode == 1) art(ART_TAG_CHASE, x, ty - 23 * AS, 1, 1);
+	}
+}
+
+static int veh_base(int kind)
+{
+	switch (kind) {
+	case V_HELI: return ART_HELI_SHUT0;
+	case V_JET: return ART_JET_SHUT0;
+	case V_MOTO: return ART_MOTO_SHUT0;
+	case V_TRUCK: return ART_TRUCK_SHUT0;
+	case V_BALLOON: return ART_BALLOON_SHUT0;
+	default: return ART_VAN_SHUT0;
+	}
+}
+
+static void draw_gates(const Area *a, float t)
+{
+	const float T = T32;
 	for (int gi = 0; gi < a->ngroups; gi++) {
-		Group *g = &a->groups[gi];
-		for (int k = 0; k < g->n; k++) {
-			float x = SX(g->tx[k]), y = SY(g->ty[k]);
-			u32 post = RGBA(58, 60, 72, 255), bar = RGBA(141, 146, 168, 255);
-			if (g->hz) { rect(x, y + TS / 2 - 2, 2, 4, post); rect(x + TS - 2, y + TS / 2 - 2, 2, 4, post); }
-			else { rect(x + TS / 2 - 2, y, 4, 2, post); rect(x + TS / 2 - 2, y + TS - 2, 4, 2, post); }
-			if (g->closed) {
-				if (g->hz) { rect(x, y + TS / 2 - 3, TS, 6, bar); for (int b = 0; b < 4; b++) rect(x + 2 + b * 4, y + TS / 2 - 3, 1.5f, 6, post); }
-				else { rect(x + TS / 2 - 3, y, 6, TS, bar); for (int b = 0; b < 4; b++) rect(x + TS / 2 - 3, y + 2 + b * 4, 6, 1.5f, post); }
-				float frac = g->t / lock_time();
-				rect(x + 2, y + TS - 3, (TS - 4) * fmaxf(0, fminf(1, frac)), 2, GOLD);
+		const Group *gr = &a->groups[gi];
+		for (int k = 0; k < gr->n; k++) {
+			float px = gr->tx[k] * T, py = gr->ty[k] * T;
+			bool hz = gr->hz, first = k == 0, last = k == gr->n - 1, mid = gr->tx[k] == gr->midx && gr->ty[k] == gr->midy;
+			if (gr->closed) {
+				u32 sh = RGBA(0, 0, 0, 64), bar = RGBA(141, 146, 168, 255);
+				if (hz) { fr(px, py + T / 2 - 5, T, 14, sh); fr(px, py + T / 2 - 8, T, 3, bar); fr(px, py + T / 2 + 5, T, 3, bar); for (int b = 0; b < 7; b++) fr(px + 2 + b * 4.4f, py + T / 2 - 8, 2.4f, 16, bar); }
+				else { fr(px + T / 2 - 5, py, 14, T, sh); fr(px + T / 2 - 8, py, 3, T, bar); fr(px + T / 2 + 5, py, 3, T, bar); for (int b = 0; b < 7; b++) fr(px + T / 2 - 8, py + 2 + b * 4.4f, 16, 2.4f, bar); }
+				if (mid) {
+					fr(px + T / 2 - 4, py + T / 2 - 2, 8, 7, GOLD);
+					arc(px + T / 2, py + T / 2 - 2, 2.6f, 3.14159f, 6.2832f, 1.6f, GOLD);
+					float fr_ = fmaxf(0, gr->t / lock_time());
+					arc(px + T / 2, py + T / 2, 14, -1.5708f, -1.5708f + 6.2832f * fr_, 2.5f, RGBA(255, 200, 61, 230));
+				}
 			} else {
-				u32 hint = g->cd > 0 ? RGBA(255, 138, 138, 90) : RGBA(255, 200, 61, 70);
-				if (G.nearGroup == gi) hint = RGBA(255, 200, 61, 150 + 80 * sinf(t * 8));
-				if (g->hz) rect(x, y + TS / 2 - 1, TS, 2, hint); else rect(x + TS / 2 - 1, y, 2, TS, hint);
+				u32 d = RGBA(0, 0, 0, 51);
+				for (int b = 0; b < 6; b++) { if (hz) fr(px + 2 + b * 5.2f, py + T / 2 - 1, 3, 2, d); else fr(px + T / 2 - 1, py + 2 + b * 5.2f, 2, 3, d); }
+				if (gr->cd > 0 && mid) arc(px + T / 2, py + T / 2, 7, -1.5708f, -1.5708f + 6.2832f * (gr->cd / 2.5f), 2, RGBA(255, 59, 79, 217));
+			}
+			u32 post = RGBA(58, 60, 72, 255);
+			if (hz) { if (first) fr(px - 3, py + T / 2 - 7, 6, 14, post); if (last) fr(px + T - 3, py + T / 2 - 7, 6, 14, post); }
+			else { if (first) fr(px + T / 2 - 7, py - 3, 14, 6, post); if (last) fr(px + T / 2 - 7, py + T - 3, 14, 6, post); }
+			if (G.nearGroup == gi && G.state == ST_PLAY) {
+				u32 c = RGBA(255, 255, 255, (int)((.55f + .4f * sinf(t * 8)) * 255));
+				fr(px + 1, py + 1, T - 2, 2, c); fr(px + 1, py + T - 3, T - 2, 2, c); fr(px + 1, py + 1, 2, T - 2, c); fr(px + T - 3, py + 1, 2, T - 2, c);
 			}
 		}
 	}
-	/* vehicle */
-	if (a->hasV) draw_vehicle(a, G.got >= G.need, t);
-	/* cameras: vision cone */
+}
+
+static void draw_world(float t)
+{
+	Area *a = &G.areas[G.ai];
+	const float T = T32;
+	ensure_bgs();
+	layout(a);
+	float shx = 0, shy = 0;
+	if (G.shake > 0) { shx = ((rand() % 100) / 100.0f - .5f) * G.shake * 14 * AS; shy = ((rand() % 100) / 100.0f - .5f) * G.shake * 14 * AS; OX += shx; OY += shy; }
+	const Theme *th = &THEMES[a->theme];
+	if (bgs[G.ai]) C2D_DrawImageAt(C2D_SpriteSheetGetImage(bgs[G.ai], 0), OX, OY, 0.5f, NULL, 1, 1);
+	else draw_tiles(a->def, a, t);
+	bool open = G.got >= G.need;
+	if (a->hasV) art(veh_base(a->vkind) + (open ? 4 : 0) + ((int)(t * 8) & 3), SX(a->vx + .5f), SY(a->vy + .5f), 1, 1);
+	/* loot */
+	for (int i = 0; i < a->nloot; i++) {
+		Loot *l = &a->loot[i];
+		if (!l->got) art(ART_LOOT, SX(l->x + .5f), SY(l->y + .5f) + sinf(l->b * 3) * 1.5f * AS, 1, 1);
+	}
+	draw_gates(a, t);
+	/* lasers */
+	for (int i = 0; i < a->nlasers; i++) {
+		Laser *l = &a->lasers[i];
+		float px = l->x * T, py = l->y * T;
+		u32 post = RGBA(42, 45, 54, 255);
+		if (l->hz) { fr(px - 2, py + T / 2 - 4, 5, 8, post); fr(px + T - 3, py + T / 2 - 4, 5, 8, post); }
+		else { fr(px + T / 2 - 4, py - 2, 8, 5, post); fr(px + T / 2 - 4, py + T - 3, 8, 5, post); }
+		if (l->on && l->off <= 0) {
+			for (int k = -1; k <= 1; k++) {
+				if (l->hz) { fr(px, py + T / 2 + k * 5 - 2.5f, T, 5, RGBA(255, 59, 79, 50)); fr(px, py + T / 2 + k * 5 - .75f, T, 1.5f, RGBA(255, 59, 79, 230)); }
+				else { fr(px + T / 2 + k * 5 - 2.5f, py, 5, T, RGBA(255, 59, 79, 50)); fr(px + T / 2 + k * 5 - .75f, py, 1.5f, T, RGBA(255, 59, 79, 230)); }
+			}
+		} else {
+			u32 c = l->off > 0 ? RGBA(68, 68, 68, 255) : RGBA(90, 26, 26, 255);
+			if (l->hz) { fc(px + 1, py + T / 2, 1.5f, c); fc(px + T - 1, py + T / 2, 1.5f, c); }
+			else { fc(px + T / 2, py + 1, 1.5f, c); fc(px + T / 2, py + T - 1, 1.5f, c); }
+		}
+	}
+	/* cameras */
 	for (int i = 0; i < a->ncams; i++) {
 		Cam *c = &a->cams[i];
-		float cx = SX(c->x + .5f), cy = SY(c->y + .5f), r = 5 * TS;
-		if (c->off <= 0 && !(G.state == ST_END)) {
-			u32 cc = c->seeT > 0 ? RGBA(255, 59, 79, 90) : RGBA(255, 240, 150, 55);
-			tri(cx, cy, cx + cosf(c->ang - .42f) * r, cy + sinf(c->ang - .42f) * r, cx + cosf(c->ang + .42f) * r, cy + sinf(c->ang + .42f) * r, cc);
-		}
-		circ(cx, cy, 4, RGBA(40, 42, 50, 255));
-		circ(cx + cosf(c->ang) * 3, cy + sinf(c->ang) * 3, 2, c->off > 0 ? MUTED : RED);
+		float cx = c->x * T + 16, cy = c->y * T + 16;
+		if (c->off <= 0) cone(a, c->x + .5f, c->y + .5f, c->ang, .42f, 5, c->seeT > 0 ? RGBA(255, 59, 79, 82) : RGBA(255, 110, 90, 43));
+		fc(cx + 1, cy + 2, 7, RGBA(0, 0, 0, 77));
+		fc(cx, cy, 6, RGBA(42, 45, 54, 255));
+		quad(cx, cy, c->ang, -3, -4.5f, 13, 9, c->off > 0 ? RGBA(119, 119, 119, 255) : RGBA(212, 215, 230, 255));
+		fc(cx + cosf(c->ang) * 10, cy + sinf(c->ang) * 10, 2.6f, RGBA(17, 17, 17, 255));
+		fc(cx - 4, cy - 4, 1.7f, c->off > 0 ? RGBA(68, 68, 68, 255) : ((int)(t * 2) & 1 ? RED : RGBA(90, 26, 26, 255)));
 	}
-	/* bushes (under player so they hide him) and trees */
+	/* guard cones and cop vision */
+	for (int i = 0; i < a->nen; i++) {
+		Enemy *e = &a->en[i];
+		if (e->type == EN_GUARD && e->stun <= 0) cone(a, e->x, e->y, e->dir, .5f, 5.5f * DIFFS[S.diff].vis, RGBA(255, 230, 120, 40));
+	}
+	if (!G.alarm && G.state == ST_PLAY)
+		for (int i = 0; i < a->nen; i++) {
+			Enemy *e = &a->en[i];
+			if (e->stun > 0 || e->type == EN_GUARD) continue;
+			circ(SX(e->x), SY(e->y), (e->type == EN_DOG ? 3.6f : 4.5f) * DIFFS[S.diff].vis * TS, G.hidden ? RGBA(150, 255, 170, 15) : RGBA(255, 230, 120, 23));
+		}
+	/* entities sorted by y */
+	int order[MAX_EN + 1], n = 0;
+	for (int i = 0; i < a->nen; i++) order[n++] = i;
+	bool showP = !G.climbing && !(G.state == ST_END && G.win);
+	if (showP) order[n++] = -1;
+	for (int i = 1; i < n; i++)
+		for (int j = i; j > 0; j--) {
+			float yj = order[j] < 0 ? G.py : a->en[order[j]].y, yk = order[j - 1] < 0 ? G.py : a->en[order[j - 1]].y;
+			if (yj < yk) { int tmp = order[j]; order[j] = order[j - 1]; order[j - 1] = tmp; } else break;
+		}
+	for (int i = 0; i < n; i++) {
+		if (order[i] < 0) draw_robber_at(SX(G.px), SY(G.py), G.face, G.pt, G.mv, G.got, S.skin);
+		else draw_enemy_sprite(&a->en[order[i]]);
+	}
+	/* bushes and trees on top */
+	int ptx = (int)floorf(G.px), pty = (int)floorf(G.py);
 	for (int y = 0; y < a->h; y++)
 		for (int x = 0; x < a->w; x++) {
 			if (!a->bush[y][x]) continue;
-			float sw = a->rus[y][x] > 0 ? sinf(t * 40) * 1.2f : 0;
-			float bx = SX(x + .5f) + sw, by = SY(y + .5f);
-			circ(bx - 4, by + 2, 6, RGBA(44, 114, 48, 255)); circ(bx + 4, by + 2, 6, RGBA(44, 114, 48, 255));
-			circ(bx, by - 2, 7, RGBA(58, 154, 60, 255));
-			circ(bx - 3, by - 4, 4, RGBA(72, 176, 74, 255));
+			int berry = (x * 7 + y * 13) & 1;
+			int id = a->rus[y][x] > 0 ? ART_BUSH0_RUS0 + ((int)(t * 30) & 3) : ART_BUSH0;
+			if (berry) id += ART_BUSH1 - ART_BUSH0;
+			art(id, OX + x * TS, OY + y * TS, 1, 1);
+			if (G.hidden && !G.climbing && x == ptx && y == pty)
+				art(fmodf(t, 3) < .12f ? ART_EYES_BLINK : (G.face > 0 ? ART_EYESR : ART_EYESL), OX + x * TS, OY + y * TS, 1, 1);
 		}
-	/* enemies */
-	for (int i = 0; i < a->nen; i++) {
-		Enemy *e = &a->en[i];
-		if (e->type == EN_GUARD && e->stun <= 0 && G.state == ST_PLAY) {
-			float x = SX(e->x), y = SY(e->y), r = 5.5f * TS;
-			tri(x, y, x + cosf(e->dir - .5f) * r, y + sinf(e->dir - .5f) * r, x + cosf(e->dir + .5f) * r, y + sinf(e->dir + .5f) * r, RGBA(255, 240, 150, 45));
-		}
-	}
-	/* player (drawn before bushes overlay when hidden) */
-	bool inBush = G.hidden && !G.climbing;
-	if (!G.climbing) draw_robber(SX(G.px), SY(G.py), G.face, G.pt, G.mv, G.got, inBush ? .45f : 1);
-	for (int i = 0; i < a->nen; i++) draw_enemy(&a->en[i]);
 	for (int i = 0; i < a->ntrees; i++) {
 		Tree *tr = &a->trees[i];
-		float x = SX(tr->x + .5f), y = SY(tr->y + .5f);
-		rect(x - 2, y, 4, TS / 2, RGBA(110, 70, 40, 255));
-		circ(x, y - 3, 10, RGBA(47, 125, 50, 255));
-		circ(x - 3, y - 6, 6, RGBA(58, 154, 60, 255));
-		circ(x + 4, y - 1, 5, RGBA(72, 176, 74, 255));
-	}
-	if (G.climbing) {
-		Tree *tr = &a->trees[G.climbTree];
-		draw_robber(SX(tr->x + .5f), SY(tr->y + .1f), G.face, G.time, false, 0, .8f);
-		float f = G.climbT / 6.0f;
-		rect(SX(tr->x) - 2, SY(tr->y) - 6, (TS + 4) * f, 3, f > .35f ? GREEN : RED);
-	}
-	/* drones */
-	for (int i = 0; i < a->ndrones; i++) {
-		Drone *d = &a->drones[i];
-		float x = SX(d->x), y = SY(d->y);
-		circ(x, y, 1.15f * TS, d->off > 0 ? RGBA(200, 200, 200, 30) : RGBA(255, 59, 79, 45));
-		rect(x - 6, y - 1, 12, 2, RGBA(50, 52, 60, 255)); rect(x - 1, y - 6, 2, 12, RGBA(50, 52, 60, 255));
-		for (int k = 0; k < 4; k++) circ(x + (k & 1 ? 6 : -6), y + (k & 2 ? 6 : -6), 3 + sinf(t * 50 + k), RGBA(160, 165, 180, 200));
-		circ(x, y, 2.5f, d->off > 0 ? MUTED : RED);
+		art(((tr->x * 5 + tr->y * 3) & 1) ? ART_TREE1 : ART_TREE0, OX + tr->x * TS, OY + tr->y * TS, 1, 1);
+		bool up = G.climbing && G.climbTree == i;
+		if (up) {
+			art(ART_TREE_HEAD, OX + tr->x * TS, OY + tr->y * TS, 1, 1);
+			arc(tr->x * T + 16, tr->y * T + 8, 22, -1.5708f, -1.5708f + 6.2832f * G.climbT / 6.0f, 2.5f, G.climbT < 2 ? RGBA(255, 59, 79, 242) : RGBA(61, 220, 132, 242));
+		} else if (G.nearTree == i && G.state == ST_PLAY)
+			arc(tr->x * T + 16, tr->y * T + 8, 22, 0, 6.2832f, 2, RGBA(61, 220, 132, (int)((.55f + .4f * sinf(t * 8)) * 255)));
 	}
 	/* particles */
 	for (int i = 0; i < G.nparts; i++) {
@@ -360,34 +500,57 @@ static void draw_world(float t)
 		u32 c = p->col;
 		float al = fminf(1, p->life * 2);
 		c = (c & 0xFFFFFF) | ((u32)(((c >> 24) & 255) * al) << 24);
-		circ(SX(p->x), SY(p->y), p->r * K * (p->smoke ? 1.6f : 1), c);
+		fc(p->x * T, p->y * T, p->smoke ? p->r * (1.6f - p->life * .4f) : p->r, c);
 	}
-	/* helicopter spotlight */
+	/* drones */
+	for (int i = 0; i < a->ndrones; i++) {
+		Drone *d = &a->drones[i];
+		float x = d->x * T, y = d->y * T;
+		bool on = d->off <= 0;
+		if (on) art(ART_DRONELIGHT, WXp(x), WYp(y), 1, 1);
+		fe(x + 10, y + 12, 11, 4, RGBA(0, 0, 0, 64));
+		float hy = y - 12 + sinf(t * 3.3f + d->x) * 1.5f;
+		u32 body = on ? RGBA(42, 45, 54, 255) : RGBA(85, 85, 85, 255);
+		C2D_DrawLine(WXp(x - 11), WYp(hy - 6), body, WXp(x + 11), WYp(hy + 6), body, 1.5f * AS, .5f);
+		C2D_DrawLine(WXp(x + 11), WYp(hy - 6), body, WXp(x - 11), WYp(hy + 6), body, 1.5f * AS, .5f);
+		fr(x - 6, hy - 4, 12, 8, body);
+		float rw = on ? fabsf(sinf(t * 40)) * 5 + 1 : 4;
+		static const float rp[4][2] = {{-11, -6}, {11, -6}, {-11, 6}, {11, 6}};
+		for (int k = 0; k < 4; k++) fr(x + rp[k][0] - rw, hy + rp[k][1] - .6f, rw * 2, 1.2f, RGBA(30, 30, 40, 179));
+		fc(x, hy, 1.8f, on ? (((int)(t * 4) & 1) ? RED : RGBA(63, 123, 255, 255)) : RGBA(68, 68, 68, 255));
+	}
+	/* cloud shadows outdoors */
+	if (th->out)
+		for (int k = 0; k < 3; k++) {
+			float r = 60 + k * 22, cx = fmodf(k * 211.0f + t * (6 + k * 2.5f), a->w * T + 2 * r) - r, cy = (k * 151) % (int)(a->h * T);
+			fe(cx, cy, r, r * .55f, RGBA(20, 40, 30, 20)); fe(cx + r * .5f, cy - r * .2f, r * .6f, r * .4f, RGBA(20, 40, 30, 20));
+		}
+	if (th->night && showP) art(ART_GLOW, SX(G.px), SY(G.py), 1, 1);
+	/* police helicopter */
 	if (a->chop) {
-		float x = SX(G.chopX), y = SY(G.chopY);
-		circ(x, y, 1.8f * TS, RGBA(255, 250, 200, 60));
-		sp_at(x, y - 14, 1);
-		ell(x, y - 14, 12 * K, 6 * K, RGBA(47, 95, 224, 255));
-		srect(9, -2, 16, 3, RGBA(29, 42, 107, 255));
-		float rw = fabsf(sinf(t * 40)) * 20 + 3;
-		srect(-rw, -8, rw * 2, 1.6f, BLACK);
+		float cx = G.chopX * T, cy = G.chopY * T;
+		art(ART_SPOT, WXp(cx), WYp(cy), 1, 1);
+		fe(cx + 46, cy - 34, 13, 7, RGBA(0, 0, 0, 89));
+		fr(cx + 56, cy - 36, 18, 4, RGBA(0, 0, 0, 89));
+		quad(cx + 46, cy - 34, t * 25, -26, -1.5f, 52, 3, RGBA(0, 0, 0, 89));
 	}
-	/* night tint */
-	if (th->night) rect(OX, OY, a->w * TS, a->h * TS, RGBA(10, 10, 40, 60));
 	/* pops */
 	for (int i = 0; i < G.npops; i++) {
 		Pop *p = &G.pops[i];
-		float y = SY(p->y) - p->t * 18;
-		otext(SX(p->x), y - 8, p->big ? .5f : .4f, p->col, 1, p->txt);
+		float y = SY(p->y) - p->t * 22 * AS;
+		otext(SX(p->x), y - 10, p->big ? .5f : .4f, p->col, 1, p->txt);
 	}
-	/* alarm border + flash */
-	if (G.alarm && G.state == ST_PLAY) {
-		u32 c = RGBA(255, 40, 60, 90 + 80 * (sinf(t * 10) > 0));
-		rect(0, 0, TOP_W, 4, c); rect(0, SCR_H - 4, TOP_W, 4, c); rect(0, 0, 4, SCR_H, c); rect(TOP_W - 4, 0, 4, SCR_H, c);
-	}
-	if (G.flash > 0) rect(0, 0, TOP_W, SCR_H, RGBA(255, 255, 255, (int)(fminf(1, G.flash) * 160)));
-	if (G.fade > 0) rect(0, 0, TOP_W, SCR_H, RGBA(0, 0, 0, (int)(fminf(1, G.fade / .45f) * 255)));
 	OX -= shx; OY -= shy;
+	/* siren and flash */
+	if (G.alarm && G.state == ST_PLAY) {
+		bool on = ((int)(G.time * 4)) & 1;
+		u32 ca = on ? RGBA(255, 59, 79, 115) : RGBA(63, 123, 255, 115), cb = on ? RGBA(63, 123, 255, 115) : RGBA(255, 59, 79, 115);
+		u32 za = ca & 0x00FFFFFF, zb = cb & 0x00FFFFFF;
+		C2D_DrawRectangle(0, 0, .5f, 45, SCR_H, ca, za, ca, za);
+		C2D_DrawRectangle(TOP_W - 45, 0, .5f, 45, SCR_H, zb, cb, zb, cb);
+	}
+	if (G.flash > 0) rect(0, 0, TOP_W, SCR_H, RGBA(255, 59, 79, (int)(fminf(1, G.flash) * 127)));
+	if (G.fade > 0) rect(0, 0, TOP_W, SCR_H, RGBA(0, 0, 0, (int)(fminf(1, G.fade * 2.2f) * 255)));
 }
 
 /* ------------------------------------------------------------ buttons */
@@ -411,8 +574,8 @@ static int menu(Btn *bs, int n, u32 kd, touchPosition tp)
 	if (focus >= n) focus = 0;
 	if (kd & KEY_DOWN) { focus = (focus + 1) % n; snd_play(SFX_CLICK); }
 	if (kd & KEY_UP) { focus = (focus + n - 1) % n; snd_play(SFX_CLICK); }
-	if (kd & KEY_A) { snd_play(SFX_CLICK); return focus; }
-	if (kd & KEY_TOUCH) for (int i = 0; i < n; i++) if (hit(&bs[i], tp)) { focus = i; snd_play(SFX_CLICK); return i; }
+	if (kd & KEY_A) { snd_play(SFX_SELECT); return focus; }
+	if (kd & KEY_TOUCH) for (int i = 0; i < n; i++) if (hit(&bs[i], tp)) { focus = i; snd_play(SFX_SELECT); return i; }
 	return -1;
 }
 
@@ -457,12 +620,16 @@ static void top_title(float t)
 	float ph = fmodf(t, 4.0f);
 	float gx = 200, gy = 190;
 	rect(gx - 50, gy + 14, 100, 3, RGBA(60, 64, 120, 255));
-	draw_robber(gx - 40 + sinf(t * 2) * 4, gy - 4, 1, t, true, 3, 1);
+	artScale = 2;
+	draw_robber_at(gx - 50 + sinf(t * 2) * 4, gy + 4, 1, t, true, 3, S.skin);
 	Enemy cop = {0};
 	cop.type = EN_COP; cop.anim = t; cop.face = -1; cop.stun = ph > 2 ? 1 : 0;
 	OX = 0; OY = 0;
-	cop.x = (gx + 40 - (ph < 2 ? (2 - ph) * -10 : 0)) / TS; cop.y = (gy - 4) / TS;
-	draw_enemy(&cop);
+	cop.x = (gx + 50 - (ph < 2 ? (2 - ph) * -10 : 0)) / TS; cop.y = (gy + 4) / TS;
+	int st = G.state; G.state = ST_END;
+	draw_enemy_sprite(&cop);
+	G.state = st;
+	artScale = 1;
 	if (ph > 2) { rect(gx - 3, gy - 30, 6, 42, RGBA(141, 146, 168, 255)); if (ph < 2.6f) otext(gx + 40, gy - 50, .5f, GOLD, 1, "BONK!"); }
 	else rect(gx - 3, gy + 8, 6, 4, RGBA(141, 146, 168, 255));
 }
@@ -485,19 +652,28 @@ static void top_levels(float t)
 	float sc = .78f;
 	C2D_ViewTranslate(TOP_W * (1 - sc) / 2, 0);
 	C2D_ViewScale(sc, sc);
-	draw_tiles(d, NULL, t);
+	if (prevLevel != sel) { if (prevBg) C2D_SpriteSheetFree(prevBg); prevBg = load_bg(sel, 0); prevLevel = sel; }
+	if (prevBg) C2D_DrawImageAt(C2D_SpriteSheetGetImage(prevBg, 0), OX, OY, 0.5f, NULL, 1, 1);
+	else draw_tiles(d, NULL, t);
 	for (int y = 0; y < d->h; y++)
 		for (int x = 0; x < d->w && x < (int)strlen(d->rows[y]); x++) {
 			char ch = d->rows[y][x];
 			float cx = SX(x + .5f), cy = SY(y + .5f);
-			if (ch == '$') circ(cx, cy, 4, RGBA(185, 130, 63, 255));
-			else if (ch == 'G') rect(cx - 3, cy - 3, 6, 6, RGBA(141, 146, 168, 255));
-			else if (ch == 'b') circ(cx, cy, 6, RGBA(58, 154, 60, 255));
-			else if (ch == 'T') circ(cx, cy, 7, RGBA(47, 125, 50, 255));
-			else if (ch == 'c' || ch == 'w') circ(cx, cy, 5, RGBA(47, 95, 224, 255));
-			else if (ch == 'd') circ(cx, cy, 4, RGBA(138, 92, 46, 255));
-			else if (ch == 'P') circ(cx, cy, 5, WHITE);
-			else if (strchr("VHJMUA", ch)) rect(cx - 6, cy - 4, 12, 8, GREEN);
+			switch (ch) {
+			case '$': art(ART_LOOT, cx, cy, 1, 1); break;
+			case 'b': art(((x * 7 + y * 13) & 1) ? ART_BUSH1 : ART_BUSH0, SX(x), SY(y), 1, 1); break;
+			case 'T': art(((x * 5 + y * 3) & 1) ? ART_TREE1 : ART_TREE0, SX(x), SY(y), 1, 1); break;
+			case 'c': art(ART_COP_IDLE, cx, cy, 1, 1); break;
+			case 'w': art(ART_GUARD_IDLE, cx, cy, 1, 1); break;
+			case 'd': art(ART_DOG_IDLE, cx, cy, 1, 1); break;
+			case 'P': draw_robber_at(cx, cy, 1, 0, false, 0, S.skin); break;
+			case 'V': art(ART_VAN_SHUT0, cx, cy, 1, 1); break;
+			case 'H': art(ART_HELI_SHUT0, cx, cy, 1, 1); break;
+			case 'J': art(ART_JET_SHUT0, cx, cy, 1, 1); break;
+			case 'M': art(ART_MOTO_SHUT0, cx, cy, 1, 1); break;
+			case 'U': art(ART_TRUCK_SHUT0, cx, cy, 1, 1); break;
+			case 'A': art(ART_BALLOON_SHUT0, cx, cy, 1, 1); break;
+			}
 		}
 	if (locked) rect(OX, OY, d->w * TS, d->h * TS, RGBA(0, 0, 0, 170));
 	C2D_ViewReset();
@@ -650,8 +826,7 @@ static void top_shop(float t)
 	if (shopTab == 0) {
 		int k = shopSel;
 		rect(150, 70, 100, 120, PANEL);
-		draw_robber_skin(200, 140, 1, t, true, 0, 1, k);
-		C2D_ViewReset();
+		artScale = 3; draw_robber_at(200, 150, 1, t, true, 0, k); artScale = 1;
 		otext(TOP_W / 2, 196, .6f, WHITE, 1, SKIN_INFO[k].n);
 		bool has = S.skins & (1u << k);
 		text(TOP_W / 2, 218, .45f, has ? GREEN : GOLD, 1, S.skin == k ? "Wearing" : has ? "Owned" : "$%d", SKIN_INFO[k].price);
@@ -673,7 +848,7 @@ static void bot_shop(void)
 	if (shopTab == 0) {
 		for (int i = 0; i < NUM_SKINS; i++) {
 			draw_btn(&SCELL[i], i == shopSel);
-			draw_robber_skin(SCELL[i].x + 34, SCELL[i].y + 40, 1, 0, false, 0, 1, i);
+			artScale = 1.6f; draw_robber_at(SCELL[i].x + 34, SCELL[i].y + 40, 1, 0, false, 0, i); artScale = 1;
 			bool has = S.skins & (1u << i);
 			text(SCELL[i].x + 34, SCELL[i].y + 54, .36f, S.skin == i ? GREEN : has ? WHITE : GOLD, 1, S.skin == i ? "ON" : has ? "OWNED" : "$%d", SKIN_INFO[i].price);
 		}
@@ -710,7 +885,7 @@ static void shop_activate(void)
 {
 	if (shopTab == 0) {
 		int k = shopSel;
-		if (S.skins & (1u << k)) { if (S.skin != k) { S.skin = k; save_write(); snd_play(SFX_CLICK); } }
+		if (S.skins & (1u << k)) { if (S.skin != k) { S.skin = k; save_write(); snd_play(SFX_SELECT); } }
 		else if (S.cash >= SKIN_INFO[k].price) { S.cash -= SKIN_INFO[k].price; S.skins |= 1u << k; S.skin = k; save_write(); snd_play(SFX_WIN); }
 		else snd_play(SFX_DENY);
 	} else snd_play(shop_buy(shopSel) ? SFX_LOOT : SFX_DENY);
@@ -736,6 +911,7 @@ static void bot_diff(void)
 /* ------------------------------------------------------------ flow */
 static void start_level(int lv)
 {
+	snd_play(SFX_SELECT);
 	game_load(lv);
 	scene = SC_PLAY; sirenT = 0;
 }
@@ -753,6 +929,8 @@ int main(void)
 	C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
 	C2D_Init(C2D_DEFAULT_MAX_OBJECTS * 2);
 	C2D_Prepare();
+	romfsInit();
+	art_init();
 	C3D_RenderTarget *top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
 	C3D_RenderTarget *bot = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
 	tbuf = C2D_TextBufNew(8192);
@@ -798,7 +976,7 @@ int main(void)
 				for (int i = 0; i < 2; i++) if (hit(&STAB[i], tp) && shopTab != i) { shopTab = i; shopSel = i == 0 ? S.skin : 0; snd_play(SFX_CLICK); }
 				for (int i = 0; i < n; i++) if (hit(shopTab == 0 ? &SCELL[i] : &GROW[i], tp)) shopSel = i;
 				if (hit(&SACT, tp)) shop_activate();
-				if (hit(&SBACK, tp)) { scene = SC_TITLE; focus = 1; snd_play(SFX_CLICK); }
+				if (hit(&SBACK, tp)) { scene = SC_TITLE; focus = 1; snd_play(SFX_SELECT); }
 			}
 			if (shopSel != old) snd_play(SFX_CLICK);
 			if (kd & KEY_A) shop_activate();
@@ -812,7 +990,7 @@ int main(void)
 			break;
 		}
 		case SC_HELP:
-			if (kd & (KEY_A | KEY_B | KEY_TOUCH | KEY_START)) { scene = SC_TITLE; focus = 3; snd_play(SFX_CLICK); }
+			if (kd & (KEY_A | KEY_B | KEY_TOUCH | KEY_START)) { scene = SC_TITLE; focus = 3; snd_play(SFX_SELECT); }
 			break;
 		case SC_LEVELS: {
 			int first = CH_START[chap], n = CH_START[chap + 1] - first;
@@ -833,7 +1011,7 @@ int main(void)
 			if (kd & KEY_TOUCH) {
 				for (int i = 0; i < n; i++) if (hit(&LB[i], tp)) { if (sel == first + i && sel < S.unl) start_level(sel); else { sel = first + i; snd_play(SFX_CLICK); } }
 				if (hit(&LPLAY, tp) && sel < S.unl) start_level(sel);
-				if (hit(&LBACK, tp)) { scene = SC_TITLE; focus = 0; }
+				if (hit(&LBACK, tp)) { scene = SC_TITLE; focus = 0; snd_play(SFX_SELECT); }
 			}
 			if ((kd & KEY_A) && sel < S.unl && scene == SC_LEVELS) start_level(sel);
 			if (kd & KEY_B) { scene = SC_TITLE; focus = 0; }
@@ -850,7 +1028,7 @@ int main(void)
 			if (kh & KEY_DDOWN) iy = 1;
 			bool act = kd & (KEY_A | KEY_Y), smk = kd & (KEY_B | KEY_X);
 			if (kd & KEY_TOUCH) { if (hit(&GB, tp)) act = true; if (hit(&SB, tp)) smk = true; }
-			if ((kd & KEY_START) || ((kd & KEY_TOUCH) && hit(&HB, tp))) { scene = SC_PAUSE; focus = 0; snd_play(SFX_CLICK); break; }
+			if ((kd & KEY_START) || ((kd & KEY_TOUCH) && hit(&HB, tp))) { scene = SC_PAUSE; focus = 0; snd_play(SFX_SELECT); break; }
 			game_update(dt, ix, iy, act, smk);
 			if (G.alarm && G.state == ST_PLAY) { sirenT -= dt; if (sirenT <= 0) { sirenT = .3f; sirenHi = !sirenHi; snd_play(sirenHi ? SFX_SIREN_HI : SFX_SIREN_LO); } }
 			if (G.state == ST_END && G.endT <= 0) { scene = SC_END; focus = 0; }
@@ -870,10 +1048,9 @@ int main(void)
 			int c = -1;
 			if (kd & KEY_A) c = focus;
 			if (kd & KEY_TOUCH) for (int i = 0; i < 3; i++) if (hit(&EB[i], tp)) c = i;
-			if (c >= 0) snd_play(SFX_CLICK);
 			if (c == 0) { if (G.win && G.level + 1 < NUM_LEVELS) { sel = G.level + 1; start_level(sel); } else start_level(G.level); }
 			else if (c == 1) start_level(G.level);
-			else if (c == 2) { sel = G.win && G.level + 1 < NUM_LEVELS ? G.level + 1 : G.level; open_levels(); }
+			else if (c == 2) { snd_play(SFX_SELECT); sel = G.win && G.level + 1 < NUM_LEVELS ? G.level + 1 : G.level; open_levels(); }
 			break;
 		}
 		}
@@ -909,6 +1086,7 @@ int main(void)
 	C2D_TextBufDelete(tbuf);
 	snd_exit();
 	C2D_Fini();
+	romfsExit();
 	C3D_Fini();
 	gfxExit();
 	return 0;

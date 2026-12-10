@@ -31,7 +31,8 @@ static const Sfx DEF[SFX_COUNT] = {
 	[SFX_PORTAL] = S(B({220, .12f, TRI, .08f, 330, 0}, {330, .12f, TRI, .06f, 440, .1f}), 2),
 	[SFX_SIREN_HI] = S(B({900, .25f, TRI, .03f, 0, 0}), 1),
 	[SFX_SIREN_LO] = S(B({680, .25f, TRI, .03f, 0, 0}), 1),
-	[SFX_CLICK] = S(B({660, .04f, SQ, .04f, 0, 0}), 1),
+	[SFX_CLICK] = S(B({880, .035f, SQ, .05f, 0, 0}), 1),
+	[SFX_SELECT] = S(B({660, .06f, SQ, .07f, 0, 0}, {990, .1f, SQ, .07f, 0, .06f}), 2),
 };
 
 static bool ok;

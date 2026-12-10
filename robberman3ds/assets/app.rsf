@@ -4,6 +4,7 @@ BasicInfo:
   Logo: Homebrew
 
 RomFs:
+  RootPath: $(APP_ROMFS)
 
 TitleInfo:
   Category: Application
