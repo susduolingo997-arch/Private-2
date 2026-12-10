@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stddef.h>
 #include <sys/stat.h>
 #include "game.h"
 #include "sound.h"
@@ -12,7 +13,6 @@ Save S;
 
 #define R 0.3f
 #define CLIMB_T 6.0f
-#define LOCK_TIME 3.0f
 static const int DIRS[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
 #define C_GOLD  0xFF3DC8FF
@@ -31,19 +31,60 @@ static Area *A(void) { return &G.areas[G.ai]; }
 /* ------------------------------------------------------------ save */
 #define SAVE_DIR "sdmc:/3ds/robberman"
 #define SAVE_PATH SAVE_DIR "/save.dat"
-#define SAVE_MAGIC 0x524D4731u
+#define SAVE_MAGIC_V1 0x524D4731u
+#define SAVE_MAGIC 0x524D4732u
+#define SAVE_V1_SIZE (offsetof(Save, skins))
+
+const Diff DIFFS[5] = {
+	{"PICKPOCKET", "Sleepy, slow cops. Extra-long alarms. Gates stay shut longer.", .75f, .7f, 1.6f, 2, 0xFF84DC3D},
+	{"BURGLAR", "A little easier than normal.", .88f, .85f, 1.3f, 1, 0xFF5DE19B},
+	{"ROBBER", "The classic way to play.", 1, 1, 1, 0, 0xFF3DC8FF},
+	{"MASTER THIEF", "Faster cops with sharper eyes and short alarms.", 1.12f, 1.15f, .8f, -.5f, 0xFF3D8AFF},
+	{"MOST WANTED", "Cops on espresso. Tiny alarms. Gates barely hold. Good luck.", 1.25f, 1.3f, .62f, -1, 0xFF4F3BFF},
+};
+const SkinInfo SKIN_INFO[NUM_SKINS] = {
+	{"Classic", 0}, {"Ninja", 1500}, {"Pirate", 2000}, {"Disco", 2500},
+	{"Chef", 3000}, {"Tuxedo", 4000}, {"Santa", 5000}, {"Solid Gold", 10000},
+};
+const ShopItem SHOP[4] = {
+	{"Fast Sneakers", "Run 12% faster per level.", 3, {300, 700, 1200}},
+	{"Heavy Padlocks", "Gates stay shut 1 second longer per level.", 3, {300, 700, 1200}},
+	{"Bigger Sack", "Each loot bag is worth 25% more per level.", 3, {400, 900, 1500}},
+	{"Smoke Bomb", "Stuns every cop near you. Carry up to 5.", 5, {150, 150, 150, 150, 150}},
+};
+#define DF (&DIFFS[S.diff < 0 || S.diff > 4 ? 2 : S.diff])
+float lock_time(void) { return fmaxf(1.5f, 3 + S.up[1] + DF->lock); }
+
+bool shop_buy(int k)
+{
+	int lvl = k == 3 ? S.smoke : S.up[k];
+	if (lvl >= SHOP[k].max) return false;
+	int price = SHOP[k].price[lvl];
+	if (S.cash < price) return false;
+	S.cash -= price;
+	if (k == 3) S.smoke++; else S.up[k]++;
+	save_write();
+	return true;
+}
 
 void save_read(void)
 {
 	memset(&S, 0, sizeof S);
 	S.unl = 1;
 	FILE *f = fopen(SAVE_PATH, "rb");
+	bool v2 = false;
 	if (f) {
 		Save t;
-		if (fread(&t, sizeof t, 1, f) == 1 && t.magic == SAVE_MAGIC)
-			S = t;
+		memset(&t, 0, sizeof t);
+		size_t got = fread(&t, 1, sizeof t, f);
+		if (t.magic == SAVE_MAGIC && got == sizeof t) { S = t; v2 = true; }
+		else if (t.magic == SAVE_MAGIC_V1 && got >= SAVE_V1_SIZE) memcpy(&S, &t, SAVE_V1_SIZE);
 		fclose(f);
 	}
+	if (!v2) { S.skins = 1; S.skin = 0; S.smoke = 1; S.diff = 2; memset(S.up, 0, sizeof S.up); }
+	S.skins |= 1;
+	if (S.skin < 0 || S.skin >= NUM_SKINS || !(S.skins & (1u << S.skin))) S.skin = 0;
+	if (S.diff < 0 || S.diff > 4) S.diff = 2;
 	S.magic = SAVE_MAGIC;
 	if (S.unl < 1) S.unl = 1;
 	if (S.unl > NUM_LEVELS) S.unl = NUM_LEVELS;
@@ -248,7 +289,7 @@ void game_load(int level)
 	G.alarmLeft = G.L->alarm; G.state = ST_PLAY;
 	G.nearGroup = -1; G.nearTree = -1; G.lsId = 0;
 	G.chopX = a0->w / 2.0f; G.chopY = a0->h / 2.0f; G.chopT = frand() * 20; G.chopSpawn = 2;
-	G.smoke = 1; G.lastPop = -9;
+	G.lastPop = -9;
 	if (G.nareas > 1) pop(a0->def->name, G.px, G.py - 1, C_GOLD, true);
 }
 
@@ -313,7 +354,7 @@ static void trigger_alarm(const Enemy *e)
 	if (G.alarm) return;
 	G.alarm = true;
 	float base = G.L->finale ? G.L->alarm : fmaxf(G.L->alarm, 30 - G.level / 8);
-	G.alarmLeft = roundf(base); G.hideT = 0;
+	G.alarmLeft = roundf(base * DF->alarm); G.hideT = 0;
 	snd_play(SFX_ALARM);
 	if (e) pop(e->type == EN_DOG ? "WOOF!" : e->type == EN_GUARD ? "HEY, YOU!" : "FREEZE!", e->x, e->y - .8f, C_RED, true);
 	G.flash = .4f;
@@ -429,7 +470,7 @@ static void use_gate(void)
 		Enemy *e = &a->en[k];
 		before[k] = e->mode == 1 && e->stun <= 0 && e->gkcd <= 0 && bfs(e->tx, e->ty, ptx, pty, true, &ox, &oy);
 	}
-	gr->closed = true; gr->t = LOCK_TIME;
+	gr->closed = true; gr->t = lock_time();
 	snd_play(SFX_SLAM);
 	G.shake = gr->n > 1 ? .25f : .15f;
 	for (int k = 0; k < gr->n; k++) burst(gr->tx[k] + .5f, gr->ty[k] + .5f, C_GREY, 8, 2.5f);
@@ -471,8 +512,8 @@ static void use_smoke(void)
 {
 	if (G.state != ST_PLAY) return;
 	Area *a = A();
-	if (G.smoke <= 0) { pop("No smoke bombs", G.px, G.py - .8f, C_LILAC, false); snd_play(SFX_DENY); return; }
-	G.smoke--; snd_play(SFX_SMOKE);
+	if (S.smoke <= 0) { pop("No smoke bombs", G.px, G.py - .8f, C_LILAC, false); snd_play(SFX_DENY); return; }
+	S.smoke--; save_write(); snd_play(SFX_SMOKE);
 	for (int i = 0; i < a->ncams; i++) if (hyp(a->cams[i].x + .5f - G.px, a->cams[i].y + .5f - G.py) < 4.5f) { a->cams[i].off = 8; pop("CAMERA JAMMED", a->cams[i].x + .5f, a->cams[i].y - .3f, C_GREY, false); }
 	for (int i = 0; i < a->nlasers; i++) if (hyp(a->lasers[i].x + .5f - G.px, a->lasers[i].y + .5f - G.py) < 4.5f) { a->lasers[i].off = 8; pop("LASER JAMMED", a->lasers[i].x + .5f, a->lasers[i].y - .3f, C_GREY, false); }
 	for (int i = 0; i < a->ndrones; i++) if (hyp(a->drones[i].x - G.px, a->drones[i].y - G.py) < 4.5f) { a->drones[i].off = 6; pop("DRONE JAMMED", a->drones[i].x, a->drones[i].y - .6f, C_GREY, false); }
@@ -516,11 +557,11 @@ static void up_enemy(Enemy *e, float dt)
 	bool play = G.state == ST_PLAY;
 	if (play) {
 		if (e->type == EN_GUARD) {
-			if (!G.alarm && !G.hidden && d < 5.5f) {
+			if (!G.alarm && !G.hidden && d < 5.5f * DF->vis) {
 				float da = atan2f(G.py - e->y, G.px - e->x) - e->dir; da = atan2f(sinf(da), cosf(da));
 				if ((fabsf(da) < .5f || d < .9f) && los(e->x, e->y, G.px, G.py)) trigger_alarm(e);
 			}
-		} else if (!G.alarm && !G.hidden && d < (e->type == EN_DOG ? 3.6f : 4.5f) && los(e->x, e->y, G.px, G.py)) trigger_alarm(e);
+		} else if (!G.alarm && !G.hidden && d < (e->type == EN_DOG ? 3.6f : 4.5f) * DF->vis && los(e->x, e->y, G.px, G.py)) trigger_alarm(e);
 		if (!G.alarm && e->type == EN_DOG && G.hidden && !G.climbing && d < 1.3f) { trigger_alarm(e); pop("*sniff sniff*", e->x, e->y - 1.2f, C_GOLD, false); }
 		if (!G.climbing && d < .62f) { bust(e->type == EN_DOG ? "A police dog sniffed you out!" : "A cop grabbed you!"); return; }
 	}
@@ -530,7 +571,7 @@ static void up_enemy(Enemy *e, float dt)
 		else if (G.lastSeen && e->doneId != G.lsId) { hasT = true; isLast = true; tx = G.lsx; ty = G.lsy; }
 	}
 	e->mode = hasT ? (isLast ? 2 : 1) : 0;
-	float sp = (e->type == EN_DOG ? (hasT ? 4.2f : 2.3f) : (hasT ? 3.05f : 1.8f)) * (1 + fminf(.15f, G.level * .005f));
+	float sp = DF->spd * (e->type == EN_DOG ? (hasT ? 4.2f : 2.3f) : (hasT ? 3.05f : 1.8f)) * (1 + fminf(.15f, G.level * .005f));
 	float cx = e->tx + .5f, cy = e->ty + .5f, dx = cx - e->x, dy = cy - e->y, dd = hyp(dx, dy);
 	if (dd < .03f) { e->x = cx; e->y = cy; pick_next(e, hasT, tx, ty, isLast); return; }
 	if (solid(e->tx, e->ty) && !((int)floorf(e->x) == e->tx && (int)floorf(e->y) == e->ty)) { e->tx = (int)floorf(e->x); e->ty = (int)floorf(e->y); return; }
@@ -597,7 +638,7 @@ void game_update(float dt, float ix, float iy, bool act, bool smoke)
 	if (G.climbing) { G.mv = false; G.climbT -= dt; if (G.climbT <= 0) climb_down("Branch snapped!"); }
 	else {
 		float m = hyp(ix, iy); if (m > 1) { ix /= m; iy /= m; }
-		float sp = 3.6f;
+		float sp = 3.6f * (1 + .12f * S.up[0]);
 		axis_move(ix * sp * dt, true); axis_move(iy * sp * dt, false);
 		G.mv = hyp(ix, iy) > .1f;
 		if (G.mv) { G.pt += dt; if (fabsf(ix) > .1f) G.face = ix > 0 ? 1 : -1; }
@@ -637,8 +678,10 @@ void game_update(float dt, float ix, float iy, bool act, bool smoke)
 		for (int i = 0; i < a->nloot; i++) {
 			Loot *l = &a->loot[i];
 			if (!l->got && hyp(l->x + .5f - G.px, l->y + .5f - G.py) < .55f) {
-				l->got = true; G.got++; G.haul += 100; snd_play(SFX_LOOT);
-				burst(l->x + .5f, l->y + .5f, C_GOLD, 14, 2.5f); pop("+$100", l->x + .5f, l->y, C_GOLD, false);
+				int val = (int)roundf(100 * (1 + .25f * S.up[2]));
+				l->got = true; G.got++; G.haul += val; snd_play(SFX_LOOT);
+				burst(l->x + .5f, l->y + .5f, C_GOLD, 14, 2.5f);
+				char vb[16]; snprintf(vb, sizeof vb, "+$%d", val); pop(vb, l->x + .5f, l->y, C_GOLD, false);
 				if (G.got == G.need) pop("GETAWAY UNLOCKED!", G.px, G.py - 1.2f, C_GREEN, true);
 			}
 		}
@@ -658,10 +701,10 @@ void game_update(float dt, float ix, float iy, bool act, bool smoke)
 	for (int i = 0; i < a->ndrones; i++) {
 		Drone *d = &a->drones[i];
 		if (d->off > 0) { d->off -= dt; continue; }
-		float sp = 1.5f;
+		float sp = 1.5f * DF->spd;
 		if (!d->vert) { d->x += d->dir * sp * dt; if (d->x > a->w - 1.5f || d->x < 1.5f) { d->dir *= -1; d->x = fmaxf(1.5f, fminf(a->w - 1.5f, d->x)); } }
 		else { d->y += d->dir * sp * dt; if (d->y > a->h - 1.5f || d->y < 1.5f) { d->dir *= -1; d->y = fmaxf(1.5f, fminf(a->h - 1.5f, d->y)); } }
-		if (!G.alarm && !G.hidden && hyp(d->x - G.px, d->y - G.py) < 1.15f) { trigger_alarm(NULL); pop("DRONE SPOTTED YOU!", G.px, G.py - 1, C_RED, true); }
+		if (!G.alarm && !G.hidden && hyp(d->x - G.px, d->y - G.py) < 1.15f * fminf(1.15f, DF->vis)) { trigger_alarm(NULL); pop("DRONE SPOTTED YOU!", G.px, G.py - 1, C_RED, true); }
 	}
 	for (int i = 0; i < a->nlasers; i++) {
 		Laser *l = &a->lasers[i];
@@ -675,7 +718,7 @@ void game_update(float dt, float ix, float iy, bool act, bool smoke)
 		if (c->off > 0) { c->off -= dt; continue; }
 		if (G.hidden) continue;
 		float cx = c->x + .5f, cy = c->y + .5f, dx = G.px - cx, dy = G.py - cy, d = hyp(dx, dy);
-		if (d > 5) { c->seeT = 0; continue; }
+		if (d > 5 * fminf(1.15f, DF->vis)) { c->seeT = 0; continue; }
 		float da = atan2f(dy, dx) - c->ang; da = atan2f(sinf(da), cosf(da));
 		if (fabsf(da) < .42f && los(cx, cy, G.px, G.py)) {
 			c->seeT += dt;

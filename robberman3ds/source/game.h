@@ -95,7 +95,6 @@ typedef struct {
 	float woofT;
 	float chopX, chopY, chopT, chopSpawn;
 	bool portalLock;
-	int smoke;
 	float lastPop;
 	int stars;
 	int total;
@@ -108,7 +107,23 @@ typedef struct {
 	float best[NUM_LEVELS];
 	int cash;
 	int heists;
+	/* v2 (stage 2) */
+	uint32_t skins;   /* owned skin bitmask, bit 0 = classic */
+	int skin;
+	int up[3];        /* sneak, lock, sack */
+	int smoke;
+	int diff;         /* 0..4, 2 = ROBBER */
 } Save;
+
+typedef struct { const char *n, *d; float spd, vis, alarm, lock; uint32_t col; } Diff;
+extern const Diff DIFFS[5];
+#define NUM_SKINS 8
+typedef struct { const char *n; int price; } SkinInfo;
+extern const SkinInfo SKIN_INFO[NUM_SKINS];
+typedef struct { const char *name, *desc; int max; int price[5]; } ShopItem;
+extern const ShopItem SHOP[4];
+bool shop_buy(int k);
+float lock_time(void);
 
 extern Game G;
 extern Save S;

@@ -26,7 +26,8 @@
 #define PANEL RGBA(26, 30, 72, 255)
 #define MUTED RGBA(170, 167, 216, 255)
 
-enum { SC_TITLE, SC_HELP, SC_LEVELS, SC_PLAY, SC_PAUSE, SC_END };
+enum { SC_TITLE, SC_HELP, SC_LEVELS, SC_PLAY, SC_PAUSE, SC_END, SC_SHOP, SC_DIFF };
+static int shopTab, shopSel;
 static int scene = SC_TITLE;
 static int sel = 0, chap = 0;
 static float clockT = 0, sirenT = 0;
@@ -83,24 +84,59 @@ static void srect(float u, float v, float w, float h, u32 c)
 }
 static void scirc(float u, float v, float r, u32 c) { circ(U(u), V(v), r * K, c); }
 
-static void draw_robber(float x, float y, int face, float t, bool moving, int sack, float alpha)
+typedef struct { u32 shirt, stripe, pants, mask, hat, pom, skin; int x; } Skin;
+#define HX(v) (0xFF000000u | (((v) & 0xFF) << 16) | ((v) & 0xFF00) | (((v) >> 16) & 0xFF))
+enum { X_NONE, X_NINJA, X_PIRATE, X_DISCO, X_CHEF, X_TUX, X_SANTA, X_GOLD };
+static const Skin SKINS[NUM_SKINS] = {
+	{HX(0xf4f4f4), HX(0x16161e), HX(0x1d1f2e), HX(0x16161e), HX(0x16161e), HX(0xe8243c), HX(0xf2c39b), X_NONE},
+	{HX(0x1b1b22), HX(0x2b2b36), HX(0x111116), HX(0x0d0d12), HX(0x0d0d12), 0, HX(0xf2c39b), X_NINJA},
+	{HX(0xf4f4f4), HX(0xc8202e), HX(0x4a3420), 0, 0, 0, HX(0xf2c39b), X_PIRATE},
+	{HX(0xffc83d), HX(0xff4fd8), HX(0x7a3cff), 0, 0, 0, HX(0xf2c39b), X_DISCO},
+	{HX(0xffffff), HX(0xe3e3ea), HX(0x2b2b33), HX(0x16161e), 0, 0, HX(0xf2c39b), X_CHEF},
+	{HX(0x1a1a22), 0, HX(0x111116), HX(0x16161e), 0, 0, HX(0xf2c39b), X_TUX},
+	{HX(0xd4202e), 0, HX(0xd4202e), HX(0x16161e), 0, 0, HX(0xf2c39b), X_SANTA},
+	{HX(0xf2c230), HX(0xc99a10), HX(0xc99a10), HX(0x8a6a08), HX(0xe0b020), HX(0xfff3a0), HX(0xf0cf6a), X_GOLD},
+};
+static float sa_ = 1;
+static u32 A_(u32 c) { return (c & 0xFFFFFF) | ((u32)(((c >> 24) & 255) * sa_) << 24); }
+
+static void draw_robber_skin(float x, float y, int face, float t, bool moving, int sack, float alpha, int sk)
 {
-	u32 a = (u32)(alpha * 255) << 24;
-	u32 shirt = (0xF4F4F4) | a, stripe = 0x1E1616 | a, pants = 0x2E1F1D | a, skin = 0x9BC3F2 | a, pom = 0x3C24E8 | a;
+	const Skin *K_ = &SKINS[sk >= 0 && sk < NUM_SKINS ? sk : 0];
+	int X = K_->x;
+	sa_ = alpha;
 	float b = moving ? fabsf(sinf(t * 12)) * 2.2f : 0, leg = moving ? sinf(t * 12) * 3 : 0;
 	ell(x, y + 12 * K, 10 * K, 3.8f * K, RGBA(0, 0, 0, 64 * alpha));
 	sp_at(x, y - b * K, face);
-	if (sack) { scirc(-9, 1, 7 + (sack < 6 ? sack : 6) * .5f, 0x3F82B9 | a); srect(-11, -7, 4, 3, 0x265C8A | a); }
-	srect(-5, 6 + leg * .3f, 4, 7 - leg * .5f, pants);
-	srect(1, 6 - leg * .3f, 4, 7 + leg * .5f, pants);
-	srect(-7, -4, 14, 13, shirt);
-	for (int k = -3; k < 9; k += 4) srect(-7, k, 14, 2, stripe);
-	scirc(0, -10, 7.5f, skin);
-	scirc(0, -12, 7.8f, stripe); srect(-8, -13, 16, 2.5f, stripe);
-	srect(-8, -12, 16, 4, skin); /* face below the beanie */
-	scirc(-2, -19.5f, 2.2f, pom);
-	srect(-6, -11, 13, 4.5f, stripe);
-	srect(-1, -10, 2.5f, 2.5f, WHITE & (0xFFFFFF | a)); srect(3, -10, 2.5f, 2.5f, WHITE & (0xFFFFFF | a));
+	if (sack) { scirc(-9, 1, 7 + (sack < 6 ? sack : 6) * .5f, A_(HX(0xb9823f))); srect(-11, -7, 4, 3, A_(HX(0x8a5c26))); }
+	srect(-5, 6 + leg * .3f, 4, 7 - leg * .5f, A_(K_->pants));
+	srect(1, 6 - leg * .3f, 4, 7 + leg * .5f, A_(K_->pants));
+	if (X == X_NINJA) { u32 r = A_(HX(0xe8243c)); srect(-14, -14 + sinf(t * 9) * 2, 8, 2, r); srect(-13, -10 + sinf(t * 9 + 2) * 2, 7, 2, r); }
+	if (X == X_DISCO) { u32 h = A_(HX(0x3a2414)); scirc(0, -15, 9, h); scirc(-6, -12, 6.5f, h); scirc(6, -12, 6.5f, h); }
+	srect(-7, -4, 14, 13, A_(K_->shirt));
+	if (K_->stripe) for (int k = -3; k < 9; k += 4) srect(-7, k, 14, 2, A_(K_->stripe));
+	if (X == X_TUX) { srect(-1, -4, 8, 13, A_(WHITE)); srect(3, -3.5f, 4, 2.5f, A_(HX(0xe8243c))); }
+	if (X == X_SANTA) { srect(-1, -4, 3, 13, A_(WHITE)); srect(-7, 3, 14, 2.5f, A_(HX(0x16161e))); srect(1, 2.8f, 3, 3, A_(GOLD)); }
+	if (X == X_CHEF) { srect(1, -2, 1.6f, 1.6f, A_(HX(0xc9ccd8))); srect(1, 2, 1.6f, 1.6f, A_(HX(0xc9ccd8))); }
+	scirc(0, -10, 7.5f, A_(K_->skin));
+	if (X == X_SANTA) scirc(2, -5, 6, A_(WHITE));
+	if (K_->hat) { scirc(0, -12, 7.8f, A_(K_->hat)); srect(-8, -13, 16, 2.5f, A_(K_->hat)); srect(-7, -12, 14, 4, A_(K_->skin)); }
+	if (K_->pom) scirc(-2, -19.5f, 2.2f, A_(K_->pom));
+	if (X == X_GOLD) { u32 g = A_(HX(0xffd84a)); srect(-6, -22, 12, 4, g); srect(-6, -24, 2, 3, g); srect(-1, -26, 2, 5, g); srect(4, -24, 2, 3, g); scirc(0, -20, 1.2f, A_(HX(0xe8243c))); }
+	if (X == X_NINJA) srect(-8, -14.5f, 16, 2, A_(HX(0xe8243c)));
+	if (X == X_PIRATE) { u32 h = A_(HX(0x2a1c12)); srect(-11, -16, 22, 3, h); scirc(0, -18, 5, h); scirc(0, -17, 1.8f, A_(WHITE)); }
+	if (X == X_CHEF) { srect(-6, -20, 12, 7, A_(WHITE)); scirc(-4, -22, 4, A_(WHITE)); scirc(0, -24, 4, A_(WHITE)); scirc(4, -22, 4, A_(WHITE)); srect(-6, -15, 12, 2, A_(HX(0xe3e3ea))); }
+	if (X == X_TUX) { u32 h = A_(HX(0x16161e)); srect(-9, -15, 18, 2.5f, h); srect(-6, -26, 12, 12, h); srect(-6, -17.5f, 12, 2, A_(HX(0xe8243c))); }
+	if (X == X_SANTA) { srect(-8, -19, 16, 6, A_(HX(0xd4202e))); srect(-8.5f, -16, 17, 3.5f, A_(WHITE)); scirc(-10, -20, 2.6f, A_(WHITE)); }
+	if (X == X_PIRATE) { srect(-7, -12, 14, 1, A_(HX(0x111111))); scirc(4.2f, -9, 2.6f, A_(HX(0x111111))); srect(-1, -10, 2.5f, 2.5f, A_(WHITE)); }
+	else if (X == X_DISCO) { u32 p = A_(HX(0xff4fd8)); srect(-3, -11, 5, 4, p); srect(2.5f, -11, 5, 4, p); }
+	else { srect(-6, -11, 13, 4.5f, A_(K_->mask)); srect(-1, -10, 2.5f, 2.5f, A_(WHITE)); srect(3, -10, 2.5f, 2.5f, A_(WHITE)); }
+	sa_ = 1;
+}
+
+static void draw_robber(float x, float y, int face, float t, bool moving, int sack, float alpha)
+{
+	draw_robber_skin(x, y, face, t, moving, sack, alpha, S.skin);
 }
 
 static void draw_stars(float x, float y, float t)
@@ -251,7 +287,7 @@ static void draw_world(float t)
 			if (g->closed) {
 				if (g->hz) { rect(x, y + TS / 2 - 3, TS, 6, bar); for (int b = 0; b < 4; b++) rect(x + 2 + b * 4, y + TS / 2 - 3, 1.5f, 6, post); }
 				else { rect(x + TS / 2 - 3, y, 6, TS, bar); for (int b = 0; b < 4; b++) rect(x + TS / 2 - 3, y + 2 + b * 4, 6, 1.5f, post); }
-				float frac = g->t / LOCK_TIME_UI;
+				float frac = g->t / lock_time();
 				rect(x + 2, y + TS - 3, (TS - 4) * fmaxf(0, fminf(1, frac)), 2, GOLD);
 			} else {
 				u32 hint = g->cd > 0 ? RGBA(255, 138, 138, 90) : RGBA(255, 200, 61, 70);
@@ -396,6 +432,7 @@ static const char *HELP[] = {
 	"Circle Pad / D-Pad: move",
 	"A: slam or open the nearest gate, climb a tree",
 	"B: smoke bomb (stuns cops, jams cameras & lasers)",
+	"Spend your cash in the SHOP on skins and gear.",
 	"START: pause",
 	"",
 	"Slam a gate in a cop's face for BONK! +$25.",
@@ -485,7 +522,8 @@ static void top_end(float t)
 }
 
 /* bottom screens */
-static Btn TB[3] = {{80, 70, 160, 36, "PLAY", 0}, {80, 116, 160, 36, "HOW TO PLAY", 0}, {80, 162, 160, 36, "QUIT", 0}};
+static Btn TB[5] = {{80, 58, 160, 28, "PLAY", 0}, {80, 92, 160, 28, "SHOP", 0}, {80, 126, 160, 28, "DIFFICULTY", 0}, {80, 160, 160, 28, "HOW TO PLAY", 0}, {80, 194, 160, 28, "QUIT", 0}};
+static Btn DB[5], STAB[2] = {{8, 6, 150, 28, "WARDROBE", 0}, {162, 6, 150, 28, "GEAR", 0}}, SACT = {170, 200, 140, 32, "", 0}, SBACK = {10, 200, 90, 32, "BACK", 0}, SCELL[8], GROW[4];
 static Btn PB[3] = {{80, 60, 160, 36, "RESUME", 0}, {80, 106, 160, 36, "RESTART", 0}, {80, 152, 160, 36, "LEVELS", 0}};
 static Btn EB[3] = {{14, 190, 92, 36, "NEXT", 0}, {114, 190, 92, 36, "RETRY", 0}, {214, 190, 92, 36, "LEVELS", 0}};
 static Btn HB = {10, 196, 90, 34, "PAUSE", 0}, GB = {110, 150, 200, 80, "GATE (A)", 0}, SB = {10, 150, 90, 40, "SMOKE", 0};
@@ -494,8 +532,12 @@ static Btn LB[12], LPLAY = {200, 200, 110, 34, "PLAY", 0}, LBACK = {10, 200, 90,
 
 static void colors(void)
 {
-	for (int i = 0; i < 3; i++) { TB[i].col = i == 0 ? RGBA(232, 36, 60, 255) : PANEL; PB[i].col = PANEL; EB[i].col = PANEL; }
-	TB[1].col = RGBA(63, 123, 255, 255); PB[0].col = RGBA(61, 160, 100, 255); EB[0].col = RGBA(61, 160, 100, 255);
+	for (int i = 0; i < 3; i++) { PB[i].col = PANEL; EB[i].col = PANEL; }
+	for (int i = 0; i < 5; i++) { TB[i].col = PANEL; DB[i] = (Btn){60, 40 + i * 38, 200, 32, DIFFS[i].n, PANEL}; }
+	TB[0].col = RGBA(232, 36, 60, 255); TB[1].col = RGBA(200, 150, 30, 255); TB[2].col = RGBA(63, 123, 255, 255);
+	STAB[0].col = STAB[1].col = PANEL; SACT.col = RGBA(232, 36, 60, 255); SBACK.col = PANEL;
+	for (int i = 0; i < 8; i++) SCELL[i] = (Btn){12 + (i % 4) * 76, 44 + (i / 4) * 76, 68, 70, "", PANEL};
+	for (int i = 0; i < 4; i++) GROW[i] = (Btn){8, 42 + i * 38, 304, 34, "", PANEL}; PB[0].col = RGBA(61, 160, 100, 255); EB[0].col = RGBA(61, 160, 100, 255);
 	HB.col = PANEL; GB.col = RGBA(232, 36, 60, 255); SB.col = RGBA(110, 110, 140, 255);
 	LPLAY.col = RGBA(232, 36, 60, 255); LBACK.col = PANEL; LPREV.col = PANEL; LNEXT.col = PANEL;
 }
@@ -505,11 +547,9 @@ static void bottom_bg(void) { rect(0, 0, BOT_W, SCR_H, RGBA(18, 20, 52, 255)); }
 static void bot_title(void)
 {
 	bottom_bg();
-	otext(BOT_W / 2, 12, .5f, MUTED, 1, "Robber Man's stash");
-	otext(BOT_W / 2, 32, .6f, GOLD, 1, "");
-	text(BOT_W / 2, 32, .6f, GOLD, 1, "$%d  -  %d heists", S.cash, S.heists);
-	for (int i = 0; i < 3; i++) draw_btn(&TB[i], focus == i);
-	text(BOT_W / 2, 214, .38f, MUTED, 1, "A fan port of the Gatekeep Robber Man web game");
+	otext(BOT_W / 2, 6, .45f, MUTED, 1, "Robber Man's stash");
+	text(BOT_W / 2, 26, .55f, GOLD, 1, "$%d  -  %d heists  -  %s", S.cash, S.heists, DIFFS[S.diff].n);
+	for (int i = 0; i < 5; i++) draw_btn(&TB[i], focus == i);
 }
 
 static void bot_levels(void)
@@ -548,7 +588,7 @@ static void bot_play(void)
 	char pb[16]; mmss(pb, sizeof pb, G.L->par);
 	text(8, 54, .45f, WHITE, 0, "Cash $%d", G.haul + G.bonus);
 	text(312, 54, .45f, G.time <= G.L->par ? WHITE : MUTED, 2, "Time %s / par %s", tb, pb);
-	text(8, 74, .45f, WHITE, 0, "Smoke bombs: %d", G.smoke);
+	text(8, 74, .45f, WHITE, 0, "Smoke bombs: %d", S.smoke);
 	if (G.gk) text(312, 74, .45f, GREEN, 2, "Gatekept x%d", G.gk);
 	if (G.alarm) {
 		rect(8, 96, 304, 40, RGBA(120, 10, 30, 255));
@@ -597,6 +637,102 @@ static void bot_end(void)
 	for (int i = 0; i < 3; i++) draw_btn(&EB[i], focus == i);
 }
 
+static void pips(float x, float y, int have, int max)
+{
+	for (int i = 0; i < max; i++) circ(x + i * 12, y, 4.5f, i < have ? GOLD : RGBA(60, 64, 110, 255));
+}
+
+static void top_shop(float t)
+{
+	rect(0, 0, TOP_W, SCR_H, NAVY);
+	otext(TOP_W / 2, 6, .7f, GOLD, 1, "THE HIDEOUT SHOP");
+	text(TOP_W / 2, 36, .5f, WHITE, 1, "Cash: $%d", S.cash);
+	if (shopTab == 0) {
+		int k = shopSel;
+		rect(150, 70, 100, 120, PANEL);
+		draw_robber_skin(200, 140, 1, t, true, 0, 1, k);
+		C2D_ViewReset();
+		otext(TOP_W / 2, 196, .6f, WHITE, 1, SKIN_INFO[k].n);
+		bool has = S.skins & (1u << k);
+		text(TOP_W / 2, 218, .45f, has ? GREEN : GOLD, 1, S.skin == k ? "Wearing" : has ? "Owned" : "$%d", SKIN_INFO[k].price);
+	} else {
+		const ShopItem *it = &SHOP[shopSel];
+		int lvl = shopSel == 3 ? S.smoke : S.up[shopSel];
+		otext(TOP_W / 2, 90, .7f, WHITE, 1, it->name);
+		text(TOP_W / 2, 126, .45f, MUTED, 1, "%s", it->desc);
+		pips(TOP_W / 2 - (it->max - 1) * 6, 160, lvl, it->max);
+		if (lvl >= it->max) text(TOP_W / 2, 182, .5f, GREEN, 1, "MAXED");
+		else text(TOP_W / 2, 182, .5f, GOLD, 1, "Next: $%d", it->price[lvl]);
+	}
+}
+
+static void bot_shop(void)
+{
+	bottom_bg();
+	for (int i = 0; i < 2; i++) { STAB[i].col = shopTab == i ? RGBA(200, 150, 30, 255) : PANEL; draw_btn(&STAB[i], false); }
+	if (shopTab == 0) {
+		for (int i = 0; i < NUM_SKINS; i++) {
+			draw_btn(&SCELL[i], i == shopSel);
+			draw_robber_skin(SCELL[i].x + 34, SCELL[i].y + 40, 1, 0, false, 0, 1, i);
+			bool has = S.skins & (1u << i);
+			text(SCELL[i].x + 34, SCELL[i].y + 54, .36f, S.skin == i ? GREEN : has ? WHITE : GOLD, 1, S.skin == i ? "ON" : has ? "OWNED" : "$%d", SKIN_INFO[i].price);
+		}
+		bool has = S.skins & (1u << shopSel);
+		static char lb[24];
+		if (S.skin == shopSel) snprintf(lb, sizeof lb, "WEARING");
+		else if (has) snprintf(lb, sizeof lb, "WEAR (A)");
+		else snprintf(lb, sizeof lb, "BUY $%d", SKIN_INFO[shopSel].price);
+		SACT.label = lb;
+		SACT.col = (!has && S.cash < SKIN_INFO[shopSel].price) || S.skin == shopSel ? RGBA(70, 70, 90, 255) : RGBA(232, 36, 60, 255);
+		draw_btn(&SACT, true);
+	} else {
+		for (int i = 0; i < 4; i++) {
+			Btn *b = &GROW[i];
+			draw_btn(b, i == shopSel);
+			const ShopItem *it = &SHOP[i];
+			int lvl = i == 3 ? S.smoke : S.up[i];
+			text(b->x + 8, b->y + 8, .45f, WHITE, 0, "%s", it->name);
+			pips(b->x + 160, b->y + 17, lvl, it->max);
+			if (lvl >= it->max) text(b->x + b->w - 8, b->y + 8, .45f, GREEN, 2, "MAX");
+			else text(b->x + b->w - 8, b->y + 8, .45f, S.cash >= it->price[lvl] ? GOLD : MUTED, 2, "$%d", it->price[lvl]);
+		}
+		static char lb[24];
+		int lvl = shopSel == 3 ? S.smoke : S.up[shopSel];
+		if (lvl >= SHOP[shopSel].max) snprintf(lb, sizeof lb, "MAXED"); else snprintf(lb, sizeof lb, "BUY $%d", SHOP[shopSel].price[lvl]);
+		SACT.label = lb;
+		SACT.col = lvl >= SHOP[shopSel].max || S.cash < SHOP[shopSel].price[lvl] ? RGBA(70, 70, 90, 255) : RGBA(232, 36, 60, 255);
+		draw_btn(&SACT, true);
+	}
+	draw_btn(&SBACK, false);
+}
+
+static void shop_activate(void)
+{
+	if (shopTab == 0) {
+		int k = shopSel;
+		if (S.skins & (1u << k)) { if (S.skin != k) { S.skin = k; save_write(); snd_play(SFX_CLICK); } }
+		else if (S.cash >= SKIN_INFO[k].price) { S.cash -= SKIN_INFO[k].price; S.skins |= 1u << k; S.skin = k; save_write(); snd_play(SFX_WIN); }
+		else snd_play(SFX_DENY);
+	} else snd_play(shop_buy(shopSel) ? SFX_LOOT : SFX_DENY);
+}
+
+static void top_diff(void)
+{
+	rect(0, 0, TOP_W, SCR_H, NAVY);
+	otext(TOP_W / 2, 20, .7f, GOLD, 1, "DIFFICULTY");
+	const Diff *d = &DIFFS[focus < 5 ? focus : 2];
+	otext(TOP_W / 2, 90, .9f, d->col, 1, d->n);
+	text(TOP_W / 2, 140, .45f, WHITE, 1, "%s", d->d);
+	text(TOP_W / 2, 200, .4f, MUTED, 1, "Current: %s", DIFFS[S.diff].n);
+}
+
+static void bot_diff(void)
+{
+	bottom_bg();
+	otext(BOT_W / 2, 8, .5f, GOLD, 1, "Pick your challenge");
+	for (int i = 0; i < 5; i++) { DB[i].col = S.diff == i ? RGBA(200, 150, 30, 255) : PANEL; draw_btn(&DB[i], focus == i); }
+}
+
 /* ------------------------------------------------------------ flow */
 static void start_level(int lv)
 {
@@ -639,14 +775,44 @@ int main(void)
 
 		switch (scene) {
 		case SC_TITLE: {
-			int c = menu(TB, 3, kd, tp);
+			int c = menu(TB, 5, kd, tp);
 			if (c == 0) open_levels();
-			else if (c == 1) scene = SC_HELP;
-			else if (c == 2 || (kd & KEY_START)) quit = true;
+			else if (c == 1) { scene = SC_SHOP; shopTab = 0; shopSel = S.skin; }
+			else if (c == 2) { scene = SC_DIFF; focus = S.diff; }
+			else if (c == 3) scene = SC_HELP;
+			else if (c == 4 || (kd & KEY_START)) quit = true;
+			break;
+		}
+		case SC_SHOP: {
+			int n = shopTab == 0 ? NUM_SKINS : 4, old = shopSel;
+			if (shopTab == 0) {
+				if (kd & KEY_RIGHT) shopSel = (shopSel + 1) % n;
+				if (kd & KEY_LEFT) shopSel = (shopSel + n - 1) % n;
+				if (kd & (KEY_DOWN | KEY_UP)) shopSel = (shopSel + 4) % n;
+			} else {
+				if (kd & KEY_DOWN) shopSel = (shopSel + 1) % n;
+				if (kd & KEY_UP) shopSel = (shopSel + n - 1) % n;
+			}
+			if (kd & (KEY_L | KEY_R)) { shopTab ^= 1; shopSel = shopTab == 0 ? S.skin : 0; }
+			if (kd & KEY_TOUCH) {
+				for (int i = 0; i < 2; i++) if (hit(&STAB[i], tp) && shopTab != i) { shopTab = i; shopSel = i == 0 ? S.skin : 0; snd_play(SFX_CLICK); }
+				for (int i = 0; i < n; i++) if (hit(shopTab == 0 ? &SCELL[i] : &GROW[i], tp)) shopSel = i;
+				if (hit(&SACT, tp)) shop_activate();
+				if (hit(&SBACK, tp)) { scene = SC_TITLE; focus = 1; snd_play(SFX_CLICK); }
+			}
+			if (shopSel != old) snd_play(SFX_CLICK);
+			if (kd & KEY_A) shop_activate();
+			if (kd & KEY_B) { scene = SC_TITLE; focus = 1; snd_play(SFX_CLICK); }
+			break;
+		}
+		case SC_DIFF: {
+			int c = menu(DB, 5, kd, tp);
+			if (c >= 0) { S.diff = c; save_write(); scene = SC_TITLE; focus = 2; }
+			if (kd & KEY_B) { scene = SC_TITLE; focus = 2; }
 			break;
 		}
 		case SC_HELP:
-			if (kd & (KEY_A | KEY_B | KEY_TOUCH | KEY_START)) { scene = SC_TITLE; snd_play(SFX_CLICK); }
+			if (kd & (KEY_A | KEY_B | KEY_TOUCH | KEY_START)) { scene = SC_TITLE; focus = 3; snd_play(SFX_CLICK); }
 			break;
 		case SC_LEVELS: {
 			int first = CH_START[chap], n = CH_START[chap + 1] - first;
@@ -718,6 +884,8 @@ int main(void)
 		C2D_SceneBegin(top);
 		switch (scene) {
 		case SC_TITLE: top_title(clockT); break;
+		case SC_SHOP: top_shop(clockT); break;
+		case SC_DIFF: top_diff(); break;
 		case SC_HELP: top_help(); break;
 		case SC_LEVELS: top_levels(clockT); break;
 		case SC_PLAY: draw_world(G.time); break;
@@ -729,6 +897,8 @@ int main(void)
 		switch (scene) {
 		case SC_TITLE: case SC_HELP: bot_title(); if (scene == SC_HELP) { rect(0, 0, BOT_W, SCR_H, RGBA(0, 0, 0, 150)); otext(BOT_W / 2, 110, .5f, WHITE, 1, "Press any button to go back"); } break;
 		case SC_LEVELS: bot_levels(); break;
+		case SC_SHOP: bot_shop(); break;
+		case SC_DIFF: bot_diff(); break;
 		case SC_PLAY: bot_play(); break;
 		case SC_PAUSE: bot_pause(); break;
 		case SC_END: bot_end(); break;
