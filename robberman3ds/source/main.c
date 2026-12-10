@@ -899,9 +899,6 @@ static void bot_title(void)
 	draw_btn(&TSHOP, focus == 4);
 	draw_btn(&THELP, focus == 5);
 }
-	rect(0, 214, 76, 26, B_RED);
-	btext(38, 227, 9, WHITE, 1, "BREAKING");
-}
 
 /* infinite mode picker */
 static Btn IB[3] = {{20, 80, 280, 36, "", 0}, {20, 130, 280, 36, "NEW SUBWAY RUN", 0}, {20, 196, 280, 32, "BACK", 0}};
