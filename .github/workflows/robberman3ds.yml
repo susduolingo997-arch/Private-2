@@ -1,0 +1,66 @@
+name: Build Robber Man 3DS
+
+on:
+  push:
+    paths:
+      - "robberman3ds/**"
+      - ".github/workflows/robberman3ds.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  BANNERTOOL_VERSION: "1.2.0"
+  BANNERTOOL_SHA256: 69768596f836acb3e3aeaa66e47c6ba560dde813c6dfcd33c8afc25fe29b7524
+  MAKEROM_VERSION: "0.18.4"
+  MAKEROM_SHA256: dd596854718c195c6e3229286be485b122921715555af8ae5cf8e9a465d9f970
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    container:
+      image: devkitpro/devkitarm:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packaging tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/tools"; mkdir -p "$tools"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/bt.zip" "https://github.com/diasurgical/bannertool/releases/download/${BANNERTOOL_VERSION}/bannertool.zip"
+          echo "$BANNERTOOL_SHA256  $RUNNER_TEMP/bt.zip" | sha256sum --check --strict
+          unzip -j "$RUNNER_TEMP/bt.zip" linux-x86_64/bannertool -d "$tools"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/mr.zip" "https://github.com/3DSGuy/Project_CTR/releases/download/makerom-v${MAKEROM_VERSION}/makerom-v${MAKEROM_VERSION}-ubuntu_x86_64.zip"
+          echo "$MAKEROM_SHA256  $RUNNER_TEMP/mr.zip" | sha256sum --check --strict
+          unzip -j "$RUNNER_TEMP/mr.zip" makerom -d "$tools"
+          chmod +x "$tools"/*
+          echo "$tools" >> "$GITHUB_PATH"
+      - name: Build
+        working-directory: robberman3ds
+        run: make
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RobberMan
+          path: |
+            robberman3ds/RobberMan.cia
+            robberman3ds/RobberMan.3dsx
+
+  release:
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: RobberMan
+      - name: Publish to the robberman3ds release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if ! gh release view robberman3ds >/dev/null 2>&1; then
+            gh release create robberman3ds --target "$GITHUB_SHA" --title "Gatekeep Robber Man for 3DS" \
+              --notes "Scan the QR code in FBI (Remote Install > Scan QR Code) to install RobberMan.cia."
+          fi
+          gh release upload robberman3ds RobberMan.cia RobberMan.3dsx --clobber
