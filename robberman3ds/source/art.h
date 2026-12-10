@@ -5,8 +5,10 @@ typedef struct { unsigned char sheet, idx; signed char ax, ay; } ArtRef;
 #define SHEET_CHARS 0
 #define SHEET_OBJECTS 1
 #define SHEET_VEHICLES 2
-#define NUM_SHEETS 3
-static const char *const SHEET_FILES[NUM_SHEETS] = {"romfs:/gfx/chars.t3x", "romfs:/gfx/objects.t3x", "romfs:/gfx/vehicles.t3x"};
+#define SHEET_FONT 3
+#define SHEET_UI 4
+#define NUM_SHEETS 5
+static const char *const SHEET_FILES[NUM_SHEETS] = {"romfs:/gfx/chars.t3x", "romfs:/gfx/objects.t3x", "romfs:/gfx/vehicles.t3x", "romfs:/gfx/font.t3x", "romfs:/gfx/ui.t3x"};
 
 enum {
 	ART_ROBBER_CLASSIC_IDLE,
@@ -181,6 +183,14 @@ enum {
 	ART_SPOT,
 	ART_DRONELIGHT,
 	ART_GLOW,
+	ART_TRAIN_SHUT0,
+	ART_TRAIN_SHUT1,
+	ART_TRAIN_SHUT2,
+	ART_TRAIN_SHUT3,
+	ART_TRAIN_OPEN0,
+	ART_TRAIN_OPEN1,
+	ART_TRAIN_OPEN2,
+	ART_TRAIN_OPEN3,
 	ART_VAN_SHUT0,
 	ART_VAN_SHUT1,
 	ART_VAN_SHUT2,
@@ -229,6 +239,26 @@ enum {
 	ART_BALLOON_OPEN1,
 	ART_BALLOON_OPEN2,
 	ART_BALLOON_OPEN3,
+	ART_UI_LOGO,
+	ART_UI_WANTED,
+	ART_UI_MODE_STORY,
+	ART_UI_MODE_EXPLORE,
+	ART_UI_MODE_EDITOR,
+	ART_UI_MODE_INFINITE,
+	ART_UI_SPLASH0,
+	ART_UI_SPLASH1,
+	ART_UI_SPLASH2,
+	ART_UI_SPLASH3,
+	ART_UI_SPLASH4,
+	ART_UI_SPLASH5,
+	ART_UI_SPLASH6,
+	ART_UI_SPLASH7,
+	ART_UI_SPLASH8,
+	ART_UI_SPLASH9,
+	ART_UI_SPLASH10,
+	ART_UI_SPLASH11,
+	ART_UI_SPLASH12,
+	ART_UI_SPLASH13,
 	ART_COUNT
 };
 
@@ -453,6 +483,34 @@ static const ArtRef ART[ART_COUNT] = {
 	{SHEET_VEHICLES, 45, 40, 54},
 	{SHEET_VEHICLES, 46, 40, 54},
 	{SHEET_VEHICLES, 47, 40, 54},
+	{SHEET_VEHICLES, 48, 40, 54},
+	{SHEET_VEHICLES, 49, 40, 54},
+	{SHEET_VEHICLES, 50, 40, 54},
+	{SHEET_VEHICLES, 51, 40, 54},
+	{SHEET_VEHICLES, 52, 40, 54},
+	{SHEET_VEHICLES, 53, 40, 54},
+	{SHEET_VEHICLES, 54, 40, 54},
+	{SHEET_VEHICLES, 55, 40, 54},
+	{SHEET_UI, 0, 0, 0},
+	{SHEET_UI, 1, 0, 0},
+	{SHEET_UI, 2, 0, 0},
+	{SHEET_UI, 3, 0, 0},
+	{SHEET_UI, 4, 0, 0},
+	{SHEET_UI, 5, 0, 0},
+	{SHEET_UI, 6, 0, 0},
+	{SHEET_UI, 7, 0, 0},
+	{SHEET_UI, 8, 0, 0},
+	{SHEET_UI, 9, 0, 0},
+	{SHEET_UI, 10, 0, 0},
+	{SHEET_UI, 11, 0, 0},
+	{SHEET_UI, 12, 0, 0},
+	{SHEET_UI, 13, 0, 0},
+	{SHEET_UI, 14, 0, 0},
+	{SHEET_UI, 15, 0, 0},
+	{SHEET_UI, 16, 0, 0},
+	{SHEET_UI, 17, 0, 0},
+	{SHEET_UI, 18, 0, 0},
+	{SHEET_UI, 19, 0, 0},
 };
 #define WALK_FRAMES 12
-#define NUM_BG 55
+#define NUM_BG 145

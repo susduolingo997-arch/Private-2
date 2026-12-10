@@ -1,4 +1,12 @@
 --atlas -f rgba8888 -z auto
+sprites/vehicles/train_shut0.png
+sprites/vehicles/train_shut1.png
+sprites/vehicles/train_shut2.png
+sprites/vehicles/train_shut3.png
+sprites/vehicles/train_open0.png
+sprites/vehicles/train_open1.png
+sprites/vehicles/train_open2.png
+sprites/vehicles/train_open3.png
 sprites/vehicles/van_shut0.png
 sprites/vehicles/van_shut1.png
 sprites/vehicles/van_shut2.png

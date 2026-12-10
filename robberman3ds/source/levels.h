@@ -21,3 +21,5 @@ typedef struct {
 
 extern const Theme THEMES[];
 extern const Level LEVELS[NUM_LEVELS];
+
+extern const Level INF_LEVELS[];

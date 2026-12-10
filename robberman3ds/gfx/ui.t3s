@@ -1,0 +1,21 @@
+--atlas -f rgba8888 -z auto
+sprites/ui/logo.png
+sprites/ui/wanted.png
+sprites/ui/mode_story.png
+sprites/ui/mode_explore.png
+sprites/ui/mode_editor.png
+sprites/ui/mode_infinite.png
+sprites/ui/splash0.png
+sprites/ui/splash1.png
+sprites/ui/splash2.png
+sprites/ui/splash3.png
+sprites/ui/splash4.png
+sprites/ui/splash5.png
+sprites/ui/splash6.png
+sprites/ui/splash7.png
+sprites/ui/splash8.png
+sprites/ui/splash9.png
+sprites/ui/splash10.png
+sprites/ui/splash11.png
+sprites/ui/splash12.png
+sprites/ui/splash13.png

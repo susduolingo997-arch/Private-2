@@ -16,7 +16,7 @@
 #define MAX_POPS 16
 
 enum { EN_COP, EN_DOG, EN_GUARD };
-enum { V_VAN, V_HELI, V_JET, V_MOTO, V_TRUCK, V_BALLOON };
+enum { V_VAN, V_HELI, V_JET, V_MOTO, V_TRUCK, V_BALLOON, V_TRAIN };
 enum { ST_PLAY, ST_END };
 
 typedef struct {
@@ -76,6 +76,9 @@ typedef struct { char txt[40]; float x, y, t; uint32_t col; bool big; } Pop;
 
 typedef struct {
 	int level;
+	int inf;        /* infinite station number, 0 = story */
+	int bgId;       /* which background set to load */
+	int banked;     /* infinite: cash banked at this station */
 	const Level *L;
 	int nareas, ai;
 	Area areas[MAX_AREAS];
@@ -113,6 +116,11 @@ typedef struct {
 	int up[3];        /* sneak, lock, sack */
 	int smoke;
 	int diff;         /* 0..4, 2 = ROBBER */
+	/* v3: infinite subway */
+	int infSt;        /* next station of the saved run, 0 = no run */
+	int infSeed;
+	int infBanked;
+	int infBest;
 } Save;
 
 typedef struct { const char *n, *d; float spd, vis, alarm, lock; uint32_t col; } Diff;
@@ -129,6 +137,8 @@ extern Game G;
 extern Save S;
 
 void game_load(int level);
+void game_load_inf(int station, int seed);
+void inf_run_over(void);
 void game_update(float dt, float ix, float iy, bool action, bool smoke);
 void save_write(void);
 void save_read(void);

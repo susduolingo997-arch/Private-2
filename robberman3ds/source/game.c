@@ -6,6 +6,7 @@
 #include <stddef.h>
 #include <sys/stat.h>
 #include "game.h"
+#include "ui_text.h"
 #include "sound.h"
 
 Game G;
@@ -32,7 +33,9 @@ static Area *A(void) { return &G.areas[G.ai]; }
 #define SAVE_DIR "sdmc:/3ds/robberman"
 #define SAVE_PATH SAVE_DIR "/save.dat"
 #define SAVE_MAGIC_V1 0x524D4731u
-#define SAVE_MAGIC 0x524D4732u
+#define SAVE_MAGIC_V2 0x524D4732u
+#define SAVE_MAGIC 0x524D4733u
+#define SAVE_V2_SIZE (offsetof(Save, infSt))
 #define SAVE_V1_SIZE (offsetof(Save, skins))
 
 const Diff DIFFS[5] = {
@@ -78,6 +81,7 @@ void save_read(void)
 		memset(&t, 0, sizeof t);
 		size_t got = fread(&t, 1, sizeof t, f);
 		if (t.magic == SAVE_MAGIC && got == sizeof t) { S = t; v2 = true; }
+		else if (t.magic == SAVE_MAGIC_V2 && got >= SAVE_V2_SIZE) { memcpy(&S, &t, SAVE_V2_SIZE); v2 = true; }
 		else if (t.magic == SAVE_MAGIC_V1 && got >= SAVE_V1_SIZE) memcpy(&S, &t, SAVE_V1_SIZE);
 		fclose(f);
 	}
@@ -86,6 +90,8 @@ void save_read(void)
 	if (S.skin < 0 || S.skin >= NUM_SKINS || !(S.skins & (1u << S.skin))) S.skin = 0;
 	if (S.diff < 0 || S.diff > 4) S.diff = 2;
 	S.magic = SAVE_MAGIC;
+	if (S.infSt < 0 || S.infBanked < 0) S.infSt = 0;
+	if (S.infBest < 0) S.infBest = 0;
 	if (S.unl < 1) S.unl = 1;
 	if (S.unl > NUM_LEVELS) S.unl = NUM_LEVELS;
 }
@@ -176,7 +182,7 @@ static void build_area(Area *a, const AreaDef *d)
 			if (ch == 'P') { a->hasStart = true; a->sx = x; a->sy = y; }
 			int vk = -1;
 			switch (ch) { case 'V': vk = V_VAN; break; case 'H': vk = V_HELI; break; case 'J': vk = V_JET; break;
-				case 'M': vk = V_MOTO; break; case 'U': vk = V_TRUCK; break; case 'A': vk = V_BALLOON; break; }
+				case 'M': vk = V_MOTO; break; case 'U': vk = V_TRUCK; break; case 'A': vk = V_BALLOON; break; case 'S': vk = V_TRAIN; break; }
 			if (vk >= 0) { a->hasV = true; a->vx = x; a->vy = y; a->vkind = vk; }
 			if (ch == 'D' && a->ndrones < MAX_DRONES) a->drones[a->ndrones++] = (Drone){x + .5f, y + .5f, a->ndrones % 2 == 1, 1, 0};
 			if (ch == 'L' && a->nlasers < MAX_LASERS) {
@@ -274,23 +280,52 @@ static void cap_area(Area *a, int i, bool finale)
 	if (a->nlasers > capL) a->nlasers = capL;
 }
 
+static void load_common(void)
+{
+	Area *a0 = &G.areas[0];
+	G.px = (a0->hasStart ? a0->sx : 1) + .5f; G.py = (a0->hasStart ? a0->sy : 1) + .5f; G.face = 1;
+	G.alarmLeft = G.L->alarm; G.state = ST_PLAY;
+	G.nearGroup = -1; G.nearTree = -1; G.lsId = 0;
+	G.chopX = a0->w / 2.0f; G.chopY = a0->h / 2.0f; G.chopT = frand() * 20; G.chopSpawn = 2;
+	G.lastPop = -9;
+}
+
 void game_load(int level)
 {
 	memset(&G, 0, sizeof G);
-	G.level = level; G.L = &LEVELS[level]; G.nareas = G.L->nareas;
+	G.level = level; G.bgId = level; G.L = &LEVELS[level]; G.nareas = G.L->nareas;
 	for (int k = 0; k < G.nareas; k++) {
 		build_area(&G.areas[k], &G.L->areas[k]);
 		cap_area(&G.areas[k], level, G.L->finale != 0);
 		G.totLoot += G.areas[k].nloot;
 	}
-	Area *a0 = &G.areas[0];
-	G.px = (a0->hasStart ? a0->sx : 1) + .5f; G.py = (a0->hasStart ? a0->sy : 1) + .5f; G.face = 1;
 	G.need = (G.totLoot * 6 + 9) / 10;
-	G.alarmLeft = G.L->alarm; G.state = ST_PLAY;
-	G.nearGroup = -1; G.nearTree = -1; G.lsId = 0;
-	G.chopX = a0->w / 2.0f; G.chopY = a0->h / 2.0f; G.chopT = frand() * 20; G.chopSpawn = 2;
-	G.lastPop = -9;
-	if (G.nareas > 1) pop(a0->def->name, G.px, G.py - 1, C_GOLD, true);
+	load_common();
+	if (G.nareas > 1) pop(G.areas[0].def->name, G.px, G.py - 1, C_GOLD, true);
+}
+
+/* Infinite Subway: stations past the pre-built pool reuse the hardest ones */
+void game_load_inf(int station, int seed)
+{
+	memset(&G, 0, sizeof G);
+	int n = station > INF_N ? INF_N - (station % 2) : station;
+	unsigned v = ((unsigned)seed + (unsigned)station * 7u) % INF_VAR;
+	int idx = (n - 1) * INF_VAR + (int)v;
+	G.level = 0; G.inf = station; G.bgId = 1000 + idx;
+	G.L = &INF_LEVELS[idx]; G.nareas = 1;
+	build_area(&G.areas[0], &G.L->areas[0]);
+	G.areas[0].maxEn = G.areas[0].nen + 3;
+	G.totLoot = G.areas[0].nloot;
+	G.need = 0;
+	load_common();
+	char b[24]; snprintf(b, sizeof b, "STATION %d", station);
+	pop(b, G.px, G.py - 1, C_GOLD, true);
+}
+
+void inf_run_over(void)
+{
+	S.infSt = 0; S.infBanked = 0;
+	save_write();
 }
 
 static void go_area(int dir)
@@ -353,7 +388,7 @@ static void trigger_alarm(const Enemy *e)
 {
 	if (G.alarm) return;
 	G.alarm = true;
-	float base = G.L->finale ? G.L->alarm : fmaxf(G.L->alarm, 30 - G.level / 8);
+	float base = G.inf ? fmaxf(G.L->alarm, 22) : G.L->finale ? G.L->alarm : fmaxf(G.L->alarm, 30 - G.level / 8);
 	G.alarmLeft = roundf(base * DF->alarm); G.hideT = 0;
 	snd_play(SFX_ALARM);
 	if (e) pop(e->type == EN_DOG ? "WOOF!" : e->type == EN_GUARD ? "HEY, YOU!" : "FREEZE!", e->x, e->y - .8f, C_RED, true);
@@ -374,6 +409,18 @@ static void escape_level(void)
 	Area *a = A();
 	burst(a->vx + .5f, a->vy + .5f, C_GOLD, 30, 4);
 	snd_play(SFX_WIN);
+	if (G.inf) {
+		G.endT = 1.6f;
+		int v = (int)roundf(G.haul + G.bonus + 50 * G.inf);
+		G.banked = v; G.total = v;
+		S.cash += v; S.infBanked += v; S.heists++;
+		if (G.inf > S.infBest) S.infBest = G.inf;
+		S.infSt = G.inf + 1;
+		save_write();
+		char b[32]; snprintf(b, sizeof b, "+$%d BANKED", v);
+		pop(b, a->vx + .5f, a->vy - 1, C_GOLD, true);
+		return;
+	}
 	bool all = G.got == G.totLoot, fast = G.time <= G.L->par;
 	G.stars = 1 + all + fast;
 	G.total = G.haul + G.bonus + G.stars * 50;
@@ -571,7 +618,7 @@ static void up_enemy(Enemy *e, float dt)
 		else if (G.lastSeen && e->doneId != G.lsId) { hasT = true; isLast = true; tx = G.lsx; ty = G.lsy; }
 	}
 	e->mode = hasT ? (isLast ? 2 : 1) : 0;
-	float sp = DF->spd * (e->type == EN_DOG ? (hasT ? 4.2f : 2.3f) : (hasT ? 3.05f : 1.8f)) * (1 + fminf(.15f, G.level * .005f));
+	float sp = DF->spd * (e->type == EN_DOG ? (hasT ? 4.2f : 2.3f) : (hasT ? 3.05f : 1.8f)) * (1 + fminf(.15f, (G.inf ? G.inf : G.level) * .005f));
 	float cx = e->tx + .5f, cy = e->ty + .5f, dx = cx - e->x, dy = cy - e->y, dd = hyp(dx, dy);
 	if (dd < .03f) { e->x = cx; e->y = cy; pick_next(e, hasT, tx, ty, isLast); return; }
 	if (solid(e->tx, e->ty) && !((int)floorf(e->x) == e->tx && (int)floorf(e->y) == e->ty)) { e->tx = (int)floorf(e->x); e->ty = (int)floorf(e->y); return; }
