@@ -678,6 +678,8 @@ static const char *HELP[] = {
 	"All loot + beat the par time = 3 stars.",
 };
 
+static void siren_bar(float y, float h);
+static int runReached, runBanked, runLost;
 static int splashI;
 static void hero_scene(float gx, float gy, float t, float sc)
 {
@@ -1143,7 +1145,6 @@ static void start_inf(int st)
 	scene = SC_PLAY; sirenT = 0;
 }
 
-static int runReached, runBanked, runLost;
 
 static void open_levels(void)
 {
