@@ -26,7 +26,7 @@
 #define PANEL RGBA(26, 30, 72, 255)
 #define MUTED RGBA(170, 167, 216, 255)
 
-enum { SC_TITLE, SC_HELP, SC_LEVELS, SC_PLAY, SC_PAUSE, SC_END, SC_SHOP, SC_DIFF, SC_INF };
+enum { SC_TITLE, SC_HELP, SC_LEVELS, SC_PLAY, SC_PAUSE, SC_END, SC_SHOP, SC_DIFF, SC_INF, SC_EX };
 static int shopTab, shopSel;
 static int scene = SC_TITLE;
 static int sel = 0, chap = 0;
@@ -67,7 +67,13 @@ static void tri(float x0, float y0, float x1, float y1, float x2, float y2, u32 
 
 /* ------------------------------------------------------------ layout */
 static float OX, OY;
-static void layout(const Area *a) { OX = (TOP_W - a->w * TS) / 2; OY = (SCR_H - a->h * TS) / 2; }
+static void layout(const Area *a)
+{
+	OX = (TOP_W - a->w * TS) / 2; OY = (SCR_H - a->h * TS) / 2;
+	/* big maps: the camera follows Robber Man */
+	if (a->w * TS > TOP_W) OX = fminf(0, fmaxf(TOP_W - a->w * TS, TOP_W / 2 - G.px * TS));
+	if (a->h * TS > SCR_H) OY = fminf(0, fmaxf(SCR_H - a->h * TS, SCR_H / 2 - G.py * TS));
+}
 #define SX(x) (OX + (x) * TS)
 #define SY(y) (OY + (y) * TS)
 
@@ -262,7 +268,8 @@ static void art_init(void)
 static C2D_SpriteSheet load_bg(int level, int area)
 {
 	char p[48];
-	if (level >= 1000) snprintf(p, sizeof p, "romfs:/gfx/inf_%02d_%d.t3x", (level - 1000) / INF_VAR + 1, (level - 1000) % INF_VAR);
+	if (level >= 2000) snprintf(p, sizeof p, "romfs:/gfx/ex_%02d_0.t3x", level - 2000);
+	else if (level >= 1000) snprintf(p, sizeof p, "romfs:/gfx/inf_%02d_%d.t3x", (level - 1000) / INF_VAR + 1, (level - 1000) % INF_VAR);
 	else snprintf(p, sizeof p, "romfs:/gfx/bg_%02d_%d.t3x", level, area);
 	return C2D_SpriteSheetLoad(p);
 }
@@ -364,6 +371,7 @@ static int veh_base(int kind)
 	case V_TRUCK: return ART_TRUCK_SHUT0;
 	case V_BALLOON: return ART_BALLOON_SHUT0;
 	case V_TRAIN: return ART_TRAIN_SHUT0;
+	case V_TREASURE: return ART_TREASURE_SHUT0;
 	default: return ART_VAN_SHUT0;
 	}
 }
@@ -376,11 +384,17 @@ static void draw_gates(const Area *a, float t)
 		for (int k = 0; k < gr->n; k++) {
 			float px = gr->tx[k] * T, py = gr->ty[k] * T;
 			bool hz = gr->hz, first = k == 0, last = k == gr->n - 1, mid = gr->tx[k] == gr->midx && gr->ty[k] == gr->midy;
+			if (gr->closed && gr->vault) {
+				fr(px, py, T, T, RGBA(61, 67, 80, 255)); fr(px + 2, py + 2, T - 4, T - 4, RGBA(201, 204, 216, 255));
+				for (int b = 0; b < 3; b++) fr(px + 4, py + 7 + b * 8, T - 8, 2, RGBA(141, 146, 168, 255));
+				if (mid) { fc(px + T / 2, py + T / 2, 9, RGBA(61, 67, 80, 255)); fc(px + T / 2, py + T / 2, 6.5f, RGBA(201, 204, 216, 255)); fc(px + T / 2, py + T / 2, 2.2f, RGBA(255, 59, 79, 255)); }
+				continue;
+			}
 			if (gr->closed) {
-				u32 sh = RGBA(0, 0, 0, 64), bar = RGBA(141, 146, 168, 255);
+				u32 sh = RGBA(0, 0, 0, 64), bar = G.ex ? RGBA(61, 220, 132, 255) : RGBA(141, 146, 168, 255);
 				if (hz) { fr(px, py + T / 2 - 5, T, 14, sh); fr(px, py + T / 2 - 8, T, 3, bar); fr(px, py + T / 2 + 5, T, 3, bar); for (int b = 0; b < 7; b++) fr(px + 2 + b * 4.4f, py + T / 2 - 8, 2.4f, 16, bar); }
 				else { fr(px + T / 2 - 5, py, 14, T, sh); fr(px + T / 2 - 8, py, 3, T, bar); fr(px + T / 2 + 5, py, 3, T, bar); for (int b = 0; b < 7; b++) fr(px + T / 2 - 8, py + 2 + b * 4.4f, 16, 2.4f, bar); }
-				if (mid) {
+				if (mid && !G.ex) {
 					fr(px + T / 2 - 4, py + T / 2 - 2, 8, 7, GOLD);
 					arc(px + T / 2, py + T / 2 - 2, 2.6f, 3.14159f, 6.2832f, 1.6f, GOLD);
 					float fr_ = fmaxf(0, gr->t / lock_time());
@@ -415,6 +429,7 @@ static void draw_world(float t)
 	else draw_tiles(a->def, a, t);
 	bool open = G.got >= G.need;
 	if (a->hasV) art(veh_base(a->vkind) + (open ? 4 : 0) + ((int)(t * 8) & 3), SX(a->vx + .5f), SY(a->vy + .5f), 1, 1);
+	for (int k = 0; k < a->nkeys; k++) if (!a->keys[k].got) art(ART_KEY, SX(a->keys[k].x), SY(a->keys[k].y) + sinf(t * 3) * 1.2f, 1, 1);
 	/* loot */
 	for (int i = 0; i < a->nloot; i++) {
 		Loot *l = &a->loot[i];
@@ -854,35 +869,24 @@ static void siren_bar(float y, float h)
 	for (int i = -2; i < 4; i++) rect(i * 160 + off, y, 80, h, B_RED), rect(i * 160 + 80 + off, y, 80, h, RGBA(63, 123, 255, 255));
 }
 
-static const int MODE_ART[4] = {ART_UI_MODE_STORY, ART_UI_MODE_EXPLORE, ART_UI_MODE_EDITOR, ART_UI_MODE_INFINITE};
-static Btn MODE[4] = {{4, 10, 154, 59, "", 0}, {162, 10, 154, 59, "", 0}, {4, 75, 154, 59, "", 0}, {162, 75, 154, 59, "", 0}};
-static Btn TSHOP = {8, 170, 148, 32, "SHOP", 0}, THELP = {164, 170, 148, 32, "HOW TO PLAY", 0};
-static float soonT; static int soonI;
+static const int MODE_ART[3] = {ART_UI_MODE_STORY, ART_UI_MODE_EXPLORE, ART_UI_MODE_INFINITE};
+static Btn MODE[3] = {{4, 12, 154, 59, "", 0}, {162, 12, 154, 59, "", 0}, {83, 80, 154, 59, "", 0}};
+static Btn TSHOP = {8, 196, 148, 32, "SHOP", 0}, THELP = {164, 196, 148, 32, "HOW TO PLAY", 0};
 #define SLX 70
 #define SLW 236
 static void bot_title(void)
 {
 	bottom_bg();
 	TSHOP.col = THELP.col = B_ALT;
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < 3; i++) {
 		Btn *m = &MODE[i];
-		bool soon = i == 1 || i == 2;
 		if (focus == i) rrect(m->x - 3, m->y - 3, m->w + 6, m->h + 9, 14, WHITE);
 		rrect(m->x, m->y + 4, m->w, m->h - 1, 12, RGBA(0, 0, 0, 100));
-		ui(MODE_ART[i], m->x, m->y, 1, soon ? .55f : 1);
-		if (soon) {
-			rrect(m->x + m->w - 44, m->y + 3, 40, 13, 6, RGBA(20, 20, 30, 220));
-			btext(m->x + m->w - 24, m->y + 9.5f, 7.5f, WHITE, 1, "SOON");
-		}
-	}
-	if (soonT > 0) {
-		Btn *m = &MODE[soonI];
-		rrect(m->x + 20, m->y + 20, m->w - 40, 20, 8, RGBA(0, 0, 0, 200));
-		btext(m->x + m->w / 2, m->y + 30, 9, B_GOLD, 1, "COMING SOON!");
+		ui(MODE_ART[i], m->x, m->y, 1, 1);
 	}
 	/* difficulty slider */
-	float sy = 150;
-	if (focus == 4) rrect(4, sy - 13, 312, 26, 8, RGBA(255, 255, 255, 40));
+	float sy = 160;
+	if (focus == 3) rrect(4, sy - 13, 312, 26, 8, RGBA(255, 255, 255, 40));
 	btext(8, sy, 8.5f, MUTED, 0, "DIFFICULTY");
 	u32 g0 = RGBA(61, 220, 132, 255), g1 = RGBA(255, 59, 79, 255);
 	rrect(SLX - 2, sy - 5, SLW + 4, 10, 5, RGBA(13, 16, 48, 255));
@@ -892,19 +896,15 @@ static void bot_title(void)
 	circ(kx, sy + 1.5f, 8, RGBA(0, 0, 0, 120));
 	circ(kx, sy, 8, WHITE); circ(kx, sy, 5, DIFFS[S.diff].col);
 	btext(BOT_W / 2, sy + 15, 9, DIFFS[S.diff].col, 1, DIFFS[S.diff].n);
-	draw_btn(&TSHOP, focus == 5);
-	draw_btn(&THELP, focus == 6);
-	/* BREAKING news ticker */
-	rect(0, 214, BOT_W, 26, RGBA(13, 16, 48, 255));
-	float tw = 0; for (int i = 0; i < NUM_NEWS; i++) tw += strlen(NEWS_LINES[i]) * 5.6f + 30;
-	float x = 80 + BOT_W - fmodf(clockT * 40, tw + BOT_W);
-	for (int i = 0; i < NUM_NEWS; i++) { text(x, 220, .42f, WHITE, 0, "%s", NEWS_LINES[i]); x += strlen(NEWS_LINES[i]) * 5.6f + 30; }
+	draw_btn(&TSHOP, focus == 4);
+	draw_btn(&THELP, focus == 5);
+}
 	rect(0, 214, 76, 26, B_RED);
 	btext(38, 227, 9, WHITE, 1, "BREAKING");
 }
 
 /* infinite mode picker */
-static Btn IB[4] = {{20, 74, 280, 34, "", 0}, {20, 116, 280, 34, "NEW SUBWAY RUN", 0}, {20, 158, 280, 34, "STREET CHASE  (SOON)", 0}, {20, 200, 280, 32, "BACK", 0}};
+static Btn IB[3] = {{20, 80, 280, 36, "", 0}, {20, 130, 280, 36, "NEW SUBWAY RUN", 0}, {20, 196, 280, 32, "BACK", 0}};
 static char ibl[48];
 static void top_inf(float t)
 {
@@ -930,8 +930,8 @@ static void bot_inf(void)
 	if (S.infSt > 0) snprintf(ibl, sizeof ibl, "CONTINUE: STATION %d", S.infSt);
 	else snprintf(ibl, sizeof ibl, "NO RUN TO CONTINUE");
 	IB[0].label = ibl;
-	IB[0].col = S.infSt > 0 ? B_GRN : B_ALT; IB[1].col = B_GOLD; IB[2].col = B_ALT; IB[3].col = B_ALT;
-	for (int i = 0; i < 4; i++) draw_btn(&IB[i], focus == i);
+	IB[0].col = S.infSt > 0 ? B_GRN : B_ALT; IB[1].col = B_GOLD; IB[2].col = B_ALT;
+	for (int i = 0; i < 3; i++) draw_btn(&IB[i], focus == i);
 	if (S.infSt > 0) text(BOT_W / 2, 60, .4f, WHITE, 1, "Banked this run: $%d", S.infBanked);
 }
 
@@ -960,7 +960,8 @@ static void bot_levels(void)
 static void bot_play(void)
 {
 	bottom_bg();
-	if (G.inf) { btextf(8, 12, 12, B_GOLD, 0, "STATION %d", G.inf); text(312, 6, .4f, MUTED, 2, "Banked $%d", S.infBanked); }
+	if (G.ex) { btextf(8, 12, 12, B_GOLD, 0, "EX%d  %s", G.ex, G.L->name); text(312, 6, .4f, G.key ? GOLD : MUTED, 2, G.key ? "KEY: GOT IT" : "KEY: FIND IT"); }
+	else if (G.inf) { btextf(8, 12, 12, B_GOLD, 0, "STATION %d", G.inf); text(312, 6, .4f, MUTED, 2, "Banked $%d", S.infBanked); }
 	else otext(8, 4, .5f, GOLD, 0, G.L->name);
 	if (G.nareas > 1) text(312, 6, .4f, MUTED, 2, "%s", G.areas[G.ai].def->name);
 	/* loot bar */
@@ -985,7 +986,8 @@ static void bot_play(void)
 	} else {
 		text(BOT_W / 2, 100, .42f, MUTED, 1, G.got >= G.need ? "Getaway unlocked! Run to it!" : "Grab loot. Avoid cops' eyes.");
 	}
-	GB.label = G.climbing ? "CLIMB DOWN" : (G.nearTree >= 0 && G.nearGroup < 0) ? "CLIMB (A)" : "GATE (A)";
+	if (G.ex) { GB.w = 90; minimap(204, 148, 2); } else GB.w = 200;
+	GB.label = G.climbing ? "CLIMB DOWN" : (G.nearTree >= 0 && G.nearGroup < 0) ? "CLIMB (A)" : G.ex ? "HACK (A)" : "GATE (A)";
 	draw_btn(&GB, G.nearGroup >= 0 || G.nearTree >= 0 || G.climbing);
 	draw_btn(&SB, false);
 	draw_btn(&HB, false);
@@ -1024,14 +1026,14 @@ static void bot_end(void)
 		text(30, 104, .45f, WHITE, 0, "Time");              text(290, 104, .45f, WHITE, 2, "%s", tb);
 		rect(30, 126, 260, 1, MUTED);
 		text(30, 132, .55f, GOLD, 0, "TOTAL");              text(290, 132, .55f, GOLD, 2, "$%d", G.total);
-		if (G.L->finale) text(BOT_W / 2, 162, .42f, GREEN, 1, G.level + 1 < NUM_LEVELS ? "New chapter unlocked!" : "Robber Man retires a legend... for now.");
+		if (!G.ex && G.L->finale) text(BOT_W / 2, 162, .42f, GREEN, 1, G.level + 1 < NUM_LEVELS ? "New chapter unlocked!" : "Robber Man retires a legend... for now.");
 	} else {
 		otext(BOT_W / 2, 8, .6f, RED, 1, "BUSTED!");
 		text(BOT_W / 2, 60, .45f, WHITE, 1, "%s", G.reason ? G.reason : "");
 		text(BOT_W / 2, 100, .42f, MUTED, 1, "Tip: slam gates on chasing cops,");
 		text(BOT_W / 2, 118, .42f, MUTED, 1, "or hide in a bush until the coast is clear.");
 	}
-	EB[0].label = G.win && G.level + 1 < NUM_LEVELS ? "NEXT" : "RETRY"; EB[1].label = "RETRY"; EB[2].label = "LEVELS";
+	EB[0].label = G.win && G.level + 1 < (G.ex ? NUM_EX : NUM_LEVELS) ? "NEXT" : "RETRY"; EB[1].label = "RETRY"; EB[2].label = G.ex ? "BACK" : "LEVELS";
 	for (int i = 0; i < 3; i++) draw_btn(&EB[i], focus == i);
 }
 
@@ -1138,6 +1140,86 @@ static void start_level(int lv)
 	scene = SC_PLAY; sirenT = 0;
 }
 
+static int exSel;
+static Btn XB[NUM_EX], XPLAY = {200, 200, 110, 34, "PLAY", 0}, XBACK = {10, 200, 90, 34, "BACK", 0};
+static C2D_SpriteSheet exPrev; static int exPrevI = -1;
+static void start_ex(int i)
+{
+	snd_play(SFX_SELECT);
+	exSel = i;
+	if (exPrev) { C2D_SpriteSheetFree(exPrev); exPrev = NULL; exPrevI = -1; } /* free the big preview first */
+	game_load_ex(i);
+	scene = SC_PLAY; sirenT = 0;
+}
+static void top_ex(float t)
+{
+	rect(0, 0, TOP_W, SCR_H, NAVY);
+	if (exPrevI != exSel) { if (exPrev) C2D_SpriteSheetFree(exPrev); exPrev = load_bg(2000 + exSel, 0); exPrevI = exSel; }
+	const AreaDef *d = &EX_LEVELS[exSel].areas[0];
+	float sc = fminf((TOP_W - 8.0f) / (d->w * TS), (SCR_H - 60.0f) / (d->h * TS));
+	float pw = d->w * TS * sc, ph = d->h * TS * sc, px = (TOP_W - pw) / 2, py = 30;
+	if (exPrev) C2D_DrawImageAt(C2D_SpriteSheetGetImage(exPrev, 0), px, py, 0.5f, NULL, sc, sc);
+	rect(0, 0, TOP_W, 28, RGBA(0, 0, 0, 170));
+	btextf(8, 14, 13, B_GOLD, 0, "%s", EX_LEVELS[exSel].name);
+	stars_txt(TOP_W - 8, 4, .6f, S.exStars[exSel], 2);
+	rect(0, SCR_H - 30, TOP_W, 30, RGBA(0, 0, 0, 170));
+	btextf(8, SCR_H - 22, 9, B_GRN, 0, "%s", EX_GOAL[exSel]);
+	char best[16] = "--"; if (S.exBest[exSel] > 0) mmss(best, sizeof best, S.exBest[exSel]);
+	text(TOP_W - 8, SCR_H - 28, .4f, MUTED, 2, "Best %s", best);
+	text(8, SCR_H - 14, .38f, WHITE, 0, "%s", EX_TAG[exSel]);
+	(void)t;
+}
+static void bot_ex(void)
+{
+	bottom_bg();
+	btext(BOT_W / 2, 20, 15, B_GOLD, 1, "EXPLORABLES");
+	for (int i = 0; i < NUM_EX; i++) {
+		Btn *b = &XB[i];
+		*b = (Btn){10 + (i % 2) * 154, 38 + (i / 2) * 52, 146, 46, "", 0};
+		if (exSel == i) rrect(b->x - 3, b->y - 3, b->w + 6, b->h + 9, 10, WHITE);
+		rrect(b->x, b->y + 4, b->w, b->h, 8, RGBA(31, 138, 78, 255));
+		rrect(b->x, b->y, b->w, b->h, 8, B_GRN);
+		btextf(b->x + 8, b->y + 12, 8.5f, RGBA(6, 48, 26, 255), 0, "%d", i + 1);
+		text(b->x + 22, b->y + 4, .4f, RGBA(6, 48, 26, 255), 0, "%s", EX_LEVELS[i].name);
+		text(b->x + 8, b->y + 20, .34f, RGBA(6, 48, 26, 255), 0, "%s", EX_GOAL[i]);
+		char s[16] = ""; for (int k = 0; k < 3; k++) strcat(s, k < S.exStars[i] ? "★" : "☆");
+		text(b->x + b->w - 6, b->y + 30, .4f, RGBA(120, 80, 0, 255), 2, "%s", s);
+	}
+	XPLAY.col = B_GOLD; XBACK.col = B_ALT;
+	draw_btn(&XPLAY, false); draw_btn(&XBACK, false);
+}
+/* minimap with fog of war, merged into runs of equal colour */
+static void minimap(float x0, float y0, float cs)
+{
+	const Area *a = &G.areas[G.ai];
+	rect(x0 - 2, y0 - 2, a->w * cs + 4, a->h * cs + 4, RGBA(52, 59, 140, 255));
+	rect(x0, y0, a->w * cs, a->h * cs, RGBA(11, 13, 38, 255));
+	for (int y = 0; y < a->h; y++) {
+		int run = 0; u32 rc = 0;
+		for (int x = 0; x <= a->w; x++) {
+			u32 col = 0;
+			if (x < a->w && a->seen[y][x]) col = a->g[y][x] == 1 ? RGBA(26, 30, 72, 255) : a->g[y][x] == 2 ? RGBA(47, 125, 50, 255) : RGBA(106, 112, 168, 255);
+			if (col != rc || x == a->w) {
+				if (rc && run) rect(x0 + (x - run) * cs, y0 + y * cs, run * cs, cs, rc);
+				rc = col; run = 0;
+			}
+			run++;
+		}
+	}
+	for (int g = 0; g < a->ngroups; g++) {
+		const Group *gr = &a->groups[g];
+		if (!gr->closed) continue;
+		for (int k = 0; k < gr->n; k++) if (a->seen[gr->ty[k]][gr->tx[k]]) rect(x0 + gr->tx[k] * cs, y0 + gr->ty[k] * cs, cs, cs, gr->vault ? RGBA(201, 204, 216, 255) : GREEN);
+	}
+	for (int k = 0; k < a->nkeys; k++) if (!a->keys[k].got) circ(x0 + (a->keys[k].x + .5f) * cs, y0 + (a->keys[k].y + .5f) * cs, cs * 1.2f, GOLD);
+	if (a->hasV) circ(x0 + (a->vx + .5f) * cs, y0 + (a->vy + .5f) * cs, cs * 1.4f, GOLD);
+	for (int i = 0; i < a->nen; i++) {
+		const Enemy *e = &a->en[i];
+		if (a->seen[(int)e->y][(int)e->x]) circ(x0 + e->x * cs, y0 + e->y * cs, cs * .9f, RED);
+	}
+	circ(x0 + G.px * cs, y0 + G.py * cs, cs * 1.3f, WHITE);
+}
+
 static void start_inf(int st)
 {
 	snd_play(SFX_SELECT);
@@ -1185,39 +1267,54 @@ int main(void)
 
 		switch (scene) {
 		case SC_TITLE: {
-			static const int8_t NAV[7][4] = { /* up, down, left, right */
-				{0, 2, 0, 1}, {1, 3, 0, 1}, {0, 4, 2, 3}, {1, 4, 2, 3}, {2, 5, -1, -1}, {4, 5, 5, 6}, {4, 6, 5, 6}};
-			if (focus > 6) focus = 0;
+			static const int8_t NAV[6][4] = { /* up, down, left, right */
+				{0, 2, 0, 1}, {1, 2, 0, 1}, {0, 3, 2, 2}, {2, 4, -1, -1}, {3, 4, 4, 5}, {3, 5, 4, 5}};
+			if (focus > 5) focus = 0;
 			int of = focus, od = S.diff, pick = -1;
 			if (kd & KEY_UP) focus = NAV[focus][0];
 			if (kd & KEY_DOWN) focus = NAV[focus][1];
-			if (kd & KEY_LEFT) { if (focus == 4) { if (S.diff > 0) S.diff--; } else focus = NAV[focus][2]; }
-			if (kd & KEY_RIGHT) { if (focus == 4) { if (S.diff < 4) S.diff++; } else focus = NAV[focus][3]; }
+			if (kd & KEY_LEFT) { if (focus == 3) { if (S.diff > 0) S.diff--; } else focus = NAV[focus][2]; }
+			if (kd & KEY_RIGHT) { if (focus == 3) { if (S.diff < 4) S.diff++; } else focus = NAV[focus][3]; }
 			if (kd & KEY_A) pick = focus;
 			if (kd & KEY_TOUCH) {
-				for (int i = 0; i < 4; i++) if (hit(&MODE[i], tp)) { focus = pick = i; }
-				if (hit(&TSHOP, tp)) focus = pick = 5;
-				if (hit(&THELP, tp)) focus = pick = 6;
+				for (int i = 0; i < 3; i++) if (hit(&MODE[i], tp)) { focus = pick = i; }
+				if (hit(&TSHOP, tp)) focus = pick = 4;
+				if (hit(&THELP, tp)) focus = pick = 5;
 			}
-			if ((kh & KEY_TOUCH) && tp.py >= 136 && tp.py < 166 && tp.px >= SLX - 14 && tp.px < SLX + SLW + 14) {
-				int d = (int)roundf((tp.px - SLX) * 4.0f / SLW); S.diff = d < 0 ? 0 : d > 4 ? 4 : d; focus = 4;
+			if ((kh & KEY_TOUCH) && tp.py >= 146 && tp.py < 176 && tp.px >= SLX - 14 && tp.px < SLX + SLW + 14) {
+				int d = (int)roundf((tp.px - SLX) * 4.0f / SLW); S.diff = d < 0 ? 0 : d > 4 ? 4 : d; focus = 3;
 			}
 			if (S.diff != od) { snd_play(SFX_CLICK); save_write(); }
 			else if (focus != of) snd_play(SFX_CLICK);
-			if (soonT > 0) soonT -= dt;
 			if (pick == 0) { snd_play(SFX_SELECT); open_levels(); }
-			else if (pick == 1 || pick == 2) { soonT = 1.2f; soonI = pick; snd_play(SFX_CLICK); }
-			else if (pick == 3) { snd_play(SFX_SELECT); scene = SC_INF; focus = S.infSt > 0 ? 0 : 1; }
-			else if (pick == 5) { snd_play(SFX_SELECT); scene = SC_SHOP; shopTab = 0; shopSel = S.skin; }
-			else if (pick == 6) { snd_play(SFX_SELECT); scene = SC_HELP; }
+			else if (pick == 1) { snd_play(SFX_SELECT); scene = SC_EX; }
+			else if (pick == 2) { snd_play(SFX_SELECT); scene = SC_INF; focus = S.infSt > 0 ? 0 : 1; }
+			else if (pick == 4) { snd_play(SFX_SELECT); scene = SC_SHOP; shopTab = 0; shopSel = S.skin; }
+			else if (pick == 5) { snd_play(SFX_SELECT); scene = SC_HELP; }
 			else if (kd & KEY_START) quit = true;
 			break;
 		}
+		case SC_EX: {
+			int old = exSel;
+			if (kd & KEY_RIGHT) exSel = (exSel + 1) % NUM_EX;
+			if (kd & KEY_LEFT) exSel = (exSel + NUM_EX - 1) % NUM_EX;
+			if (kd & KEY_DOWN) exSel = (exSel + 2) % NUM_EX;
+			if (kd & KEY_UP) exSel = (exSel + NUM_EX - 2) % NUM_EX;
+			if (kd & KEY_TOUCH) {
+				for (int i = 0; i < NUM_EX; i++) if (hit(&XB[i], tp)) { if (exSel == i) start_ex(i); else exSel = i; }
+				if (hit(&XPLAY, tp)) start_ex(exSel);
+				if (hit(&XBACK, tp)) { scene = SC_TITLE; focus = 1; snd_play(SFX_SELECT); }
+			}
+			if (exSel != old) snd_play(SFX_CLICK);
+			if ((kd & KEY_A) && scene == SC_EX) start_ex(exSel);
+			if ((kd & KEY_B) && scene == SC_EX) { scene = SC_TITLE; focus = 1; }
+			break;
+		}
 		case SC_INF: {
-			int c = menu(IB, 4, kd, tp);
+			int c = menu(IB, 3, kd, tp);
 			if (c == 0 && S.infSt > 0) start_inf(S.infSt);
 			else if (c == 1) { S.infSeed = rand() % 1000000; S.infSt = 1; S.infBanked = 0; save_write(); start_inf(1); }
-			else if (c == 3 || (kd & KEY_B)) { scene = SC_TITLE; focus = 3; }
+			else if (c == 2 || (kd & KEY_B)) { scene = SC_TITLE; focus = 2; }
 			break;
 		}
 		case SC_SHOP: {
@@ -1235,11 +1332,11 @@ int main(void)
 				for (int i = 0; i < 2; i++) if (hit(&STAB[i], tp) && shopTab != i) { shopTab = i; shopSel = i == 0 ? S.skin : 0; snd_play(SFX_CLICK); }
 				for (int i = 0; i < n; i++) if (hit(shopTab == 0 ? &SCELL[i] : &GROW[i], tp)) shopSel = i;
 				if (hit(&SACT, tp)) shop_activate();
-				if (hit(&SBACK, tp)) { scene = SC_TITLE; focus = 5; snd_play(SFX_SELECT); }
+				if (hit(&SBACK, tp)) { scene = SC_TITLE; focus = 4; snd_play(SFX_SELECT); }
 			}
 			if (shopSel != old) snd_play(SFX_CLICK);
 			if (kd & KEY_A) shop_activate();
-			if (kd & KEY_B) { scene = SC_TITLE; focus = 5; snd_play(SFX_CLICK); }
+			if (kd & KEY_B) { scene = SC_TITLE; focus = 4; snd_play(SFX_CLICK); }
 			break;
 		}
 		case SC_DIFF: {
@@ -1249,7 +1346,7 @@ int main(void)
 			break;
 		}
 		case SC_HELP:
-			if (kd & (KEY_A | KEY_B | KEY_TOUCH | KEY_START)) { scene = SC_TITLE; focus = 6; snd_play(SFX_SELECT); }
+			if (kd & (KEY_A | KEY_B | KEY_TOUCH | KEY_START)) { scene = SC_TITLE; focus = 5; snd_play(SFX_SELECT); }
 			break;
 		case SC_LEVELS: {
 			int first = CH_START[chap], n = CH_START[chap + 1] - first;
@@ -1302,7 +1399,8 @@ int main(void)
 		case SC_PAUSE: {
 			int c = menu(PB, 3, kd, tp);
 			if (c == 0 || (kd & (KEY_START | KEY_B))) scene = SC_PLAY;
-			else if (c == 1) { if (G.inf) start_inf(G.inf); else start_level(G.level); }
+			else if (c == 1) { if (G.ex) start_ex(G.level); else if (G.inf) start_inf(G.inf); else start_level(G.level); }
+			else if (c == 2 && G.ex) { scene = SC_EX; }
 			else if (c == 2) { if (G.inf) { scene = SC_INF; focus = 0; } else { sel = G.level; open_levels(); } }
 			break;
 		}
@@ -1316,6 +1414,12 @@ int main(void)
 			if (G.inf && c >= 0) {
 				if (c == 2) { snd_play(SFX_SELECT); scene = SC_INF; focus = 1; }
 				else { S.infSeed = rand() % 1000000; S.infSt = 1; S.infBanked = 0; save_write(); start_inf(1); }
+				break;
+			}
+			if (G.ex && c >= 0) {
+				if (c == 0 && G.win && G.level + 1 < NUM_EX) start_ex(G.level + 1);
+				else if (c <= 1) start_ex(G.level);
+				else { snd_play(SFX_SELECT); scene = SC_EX; }
 				break;
 			}
 			if (c == 0) { if (G.win && G.level + 1 < NUM_LEVELS) { sel = G.level + 1; start_level(sel); } else start_level(G.level); }
@@ -1339,6 +1443,7 @@ int main(void)
 		case SC_PAUSE: draw_world(G.time); rect(0, 0, TOP_W, SCR_H, RGBA(0, 0, 0, 140)); otext(TOP_W / 2, 100, 1.0f, WHITE, 1, "PAUSED"); break;
 		case SC_END: top_end(G.time); break;
 		case SC_INF: top_inf(clockT); break;
+		case SC_EX: top_ex(clockT); break;
 		}
 		C2D_TargetClear(bot, NAVY);
 		C2D_SceneBegin(bot);
@@ -1351,6 +1456,7 @@ int main(void)
 		case SC_PAUSE: bot_pause(); break;
 		case SC_END: bot_end(); break;
 		case SC_INF: bot_inf(); break;
+		case SC_EX: bot_ex(); break;
 		}
 		C3D_FrameEnd(0);
 	}

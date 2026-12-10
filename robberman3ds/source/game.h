@@ -16,7 +16,7 @@
 #define MAX_POPS 16
 
 enum { EN_COP, EN_DOG, EN_GUARD };
-enum { V_VAN, V_HELI, V_JET, V_MOTO, V_TRUCK, V_BALLOON, V_TRAIN };
+enum { V_VAN, V_HELI, V_JET, V_MOTO, V_TRUCK, V_BALLOON, V_TRAIN, V_TREASURE };
 enum { ST_PLAY, ST_END };
 
 typedef struct {
@@ -69,6 +69,8 @@ typedef struct {
 	bool hasV; int vx, vy, vkind;
 	bool hasStart; int sx, sy;
 	bool chop;
+	int nkeys; struct { int x, y; bool got; } keys[2];
+	uint8_t seen[MAP_H][MAP_W];
 } Area;
 
 typedef struct { float x, y, vx, vy, life, r; uint32_t col; bool smoke; } Part;
@@ -76,6 +78,8 @@ typedef struct { char txt[40]; float x, y, t; uint32_t col; bool big; } Pop;
 
 typedef struct {
 	int level;
+	int ex;         /* explorables: 1 + index, 0 = not exploring */
+	bool key;
 	int inf;        /* infinite station number, 0 = story */
 	int bgId;       /* which background set to load */
 	int banked;     /* infinite: cash banked at this station */
@@ -121,6 +125,9 @@ typedef struct {
 	int infSeed;
 	int infBanked;
 	int infBest;
+	/* v4: explorables */
+	uint8_t exStars[8];
+	float exBest[8];
 } Save;
 
 typedef struct { const char *n, *d; float spd, vis, alarm, lock; uint32_t col; } Diff;
@@ -139,6 +146,7 @@ extern Save S;
 void game_load(int level);
 void game_load_inf(int station, int seed);
 void inf_run_over(void);
+void game_load_ex(int i);
 void game_update(float dt, float ix, float iy, bool action, bool smoke);
 void save_write(void);
 void save_read(void);

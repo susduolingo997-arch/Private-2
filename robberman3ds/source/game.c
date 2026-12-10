@@ -34,7 +34,9 @@ static Area *A(void) { return &G.areas[G.ai]; }
 #define SAVE_PATH SAVE_DIR "/save.dat"
 #define SAVE_MAGIC_V1 0x524D4731u
 #define SAVE_MAGIC_V2 0x524D4732u
-#define SAVE_MAGIC 0x524D4733u
+#define SAVE_MAGIC_V3 0x524D4733u
+#define SAVE_MAGIC 0x524D4734u
+#define SAVE_V3_SIZE (offsetof(Save, exStars))
 #define SAVE_V2_SIZE (offsetof(Save, infSt))
 #define SAVE_V1_SIZE (offsetof(Save, skins))
 
@@ -81,6 +83,7 @@ void save_read(void)
 		memset(&t, 0, sizeof t);
 		size_t got = fread(&t, 1, sizeof t, f);
 		if (t.magic == SAVE_MAGIC && got == sizeof t) { S = t; v2 = true; }
+		else if (t.magic == SAVE_MAGIC_V3 && got >= SAVE_V3_SIZE) { memcpy(&S, &t, SAVE_V3_SIZE); v2 = true; }
 		else if (t.magic == SAVE_MAGIC_V2 && got >= SAVE_V2_SIZE) { memcpy(&S, &t, SAVE_V2_SIZE); v2 = true; }
 		else if (t.magic == SAVE_MAGIC_V1 && got >= SAVE_V1_SIZE) memcpy(&S, &t, SAVE_V1_SIZE);
 		fclose(f);
@@ -182,7 +185,8 @@ static void build_area(Area *a, const AreaDef *d)
 			if (ch == 'P') { a->hasStart = true; a->sx = x; a->sy = y; }
 			int vk = -1;
 			switch (ch) { case 'V': vk = V_VAN; break; case 'H': vk = V_HELI; break; case 'J': vk = V_JET; break;
-				case 'M': vk = V_MOTO; break; case 'U': vk = V_TRUCK; break; case 'A': vk = V_BALLOON; break; case 'S': vk = V_TRAIN; break; }
+				case 'M': vk = V_MOTO; break; case 'U': vk = V_TRUCK; break; case 'A': vk = V_BALLOON; break; case 'S': vk = V_TRAIN; break; case 'W': vk = V_TREASURE; break; }
+			if (ch == 'K' && a->nkeys < 2) { a->keys[a->nkeys].x = x; a->keys[a->nkeys].y = y; a->keys[a->nkeys].got = false; a->nkeys++; }
 			if (vk >= 0) { a->hasV = true; a->vx = x; a->vy = y; a->vkind = vk; }
 			if (ch == 'D' && a->ndrones < MAX_DRONES) a->drones[a->ndrones++] = (Drone){x + .5f, y + .5f, a->ndrones % 2 == 1, 1, 0};
 			if (ch == 'L' && a->nlasers < MAX_LASERS) {
@@ -322,6 +326,19 @@ void game_load_inf(int station, int seed)
 	pop(b, G.px, G.py - 1, C_GOLD, true);
 }
 
+void game_load_ex(int i)
+{
+	memset(&G, 0, sizeof G);
+	G.level = i; G.ex = i + 1; G.bgId = 2000 + i;
+	G.L = &EX_LEVELS[i]; G.nareas = 1;
+	build_area(&G.areas[0], &G.L->areas[0]);
+	G.areas[0].maxEn = G.areas[0].nen + 3;
+	G.totLoot = G.areas[0].nloot;
+	G.need = 0;
+	load_common();
+	pop(G.L->name, G.px, G.py - 1, C_GOLD, true);
+}
+
 void inf_run_over(void)
 {
 	S.infSt = 0; S.infBanked = 0;
@@ -388,7 +405,7 @@ static void trigger_alarm(const Enemy *e)
 {
 	if (G.alarm) return;
 	G.alarm = true;
-	float base = G.inf ? fmaxf(G.L->alarm, 22) : G.L->finale ? G.L->alarm : fmaxf(G.L->alarm, 30 - G.level / 8);
+	float base = G.ex ? G.L->alarm : G.inf ? fmaxf(G.L->alarm, 22) : G.L->finale ? G.L->alarm : fmaxf(G.L->alarm, 30 - G.level / 8);
 	G.alarmLeft = roundf(base * DF->alarm); G.hideT = 0;
 	snd_play(SFX_ALARM);
 	if (e) pop(e->type == EN_DOG ? "WOOF!" : e->type == EN_GUARD ? "HEY, YOU!" : "FREEZE!", e->x, e->y - .8f, C_RED, true);
@@ -425,6 +442,12 @@ static void escape_level(void)
 	G.stars = 1 + all + fast;
 	G.total = G.haul + G.bonus + G.stars * 50;
 	S.cash += G.total; S.heists++;
+	if (G.ex) {
+		if (G.stars > S.exStars[G.level]) S.exStars[G.level] = G.stars;
+		if (S.exBest[G.level] <= 0 || G.time < S.exBest[G.level]) S.exBest[G.level] = G.time;
+		save_write();
+		return;
+	}
 	if (G.stars > S.stars[G.level]) S.stars[G.level] = G.stars;
 	if (G.level + 2 > S.unl) S.unl = G.level + 2 > NUM_LEVELS ? NUM_LEVELS : G.level + 2;
 	if (S.best[G.level] <= 0 || G.time < S.best[G.level]) S.best[G.level] = G.time;
@@ -447,7 +470,7 @@ static void eject(Enemy *e, int gx, int gy)
 static int near_gate(void)
 {
 	Area *a = A();
-	int best = -1; float bd = 1.6f;
+	int best = -1; float bd = G.ex ? 3.6f : 1.6f;
 	for (int gi = 0; gi < a->ngroups; gi++) {
 		Group *g = &a->groups[gi];
 		if (g->vault) continue;
@@ -505,8 +528,8 @@ static void use_gate(void)
 		snd_play(SFX_DENY); return;
 	}
 	Group *gr = &a->groups[gi];
-	if (gr->closed) { gr->closed = false; gr->t = 0; gr->cd = 1.2f; snd_play(SFX_OPEN); return; }
-	if (gr->cd > 0) { pop("Cooling down...", gr->midx + .5f, gr->midy - .2f, C_PINK, false); snd_play(SFX_DENY); return; }
+	if (gr->closed) { gr->closed = false; gr->t = 0; gr->cd = G.ex ? 0 : 1.2f; snd_play(SFX_OPEN); return; }
+	if (!G.ex && gr->cd > 0) { pop("Cooling down...", gr->midx + .5f, gr->midy - .2f, C_PINK, false); snd_play(SFX_DENY); return; }
 	for (int k = 0; k < gr->n; k++)
 		if (G.px + R > gr->tx[k] && G.px - R < gr->tx[k] + 1 && G.py + R > gr->ty[k] && G.py - R < gr->ty[k] + 1) {
 			pop("You're in the way!", G.px, G.py - .8f, C_PINK, false); snd_play(SFX_DENY); return;
@@ -618,7 +641,7 @@ static void up_enemy(Enemy *e, float dt)
 		else if (G.lastSeen && e->doneId != G.lsId) { hasT = true; isLast = true; tx = G.lsx; ty = G.lsy; }
 	}
 	e->mode = hasT ? (isLast ? 2 : 1) : 0;
-	float sp = DF->spd * (e->type == EN_DOG ? (hasT ? 4.2f : 2.3f) : (hasT ? 3.05f : 1.8f)) * (1 + fminf(.15f, (G.inf ? G.inf : G.level) * .005f));
+	float sp = DF->spd * (e->type == EN_DOG ? (hasT ? 4.2f : 2.3f) : (hasT ? 3.05f : 1.8f)) * (1 + (G.ex ? .02f + G.level * .015f : fminf(.15f, (G.inf ? G.inf : G.level) * .005f)));
 	float cx = e->tx + .5f, cy = e->ty + .5f, dx = cx - e->x, dy = cy - e->y, dd = hyp(dx, dy);
 	if (dd < .03f) { e->x = cx; e->y = cy; pick_next(e, hasT, tx, ty, isLast); return; }
 	if (solid(e->tx, e->ty) && !((int)floorf(e->x) == e->tx && (int)floorf(e->y) == e->ty)) { e->tx = (int)floorf(e->x); e->ty = (int)floorf(e->y); return; }
@@ -655,7 +678,7 @@ void game_update(float dt, float ix, float iy, bool act, bool smoke)
 	if (G.fade > 0) G.fade -= dt;
 	for (int i = 0; i < a->ngroups; i++) {
 		Group *gr = &a->groups[i];
-		if (gr->vault) continue;
+		if (gr->vault || G.ex) continue;
 		if (gr->closed) { gr->t -= dt; if (gr->t <= 0) { gr->closed = false; gr->cd = 2.5f; } }
 		else if (gr->cd > 0) gr->cd -= dt;
 	}
@@ -731,6 +754,30 @@ void game_update(float dt, float ix, float iy, bool act, bool smoke)
 				char vb[16]; snprintf(vb, sizeof vb, "+$%d", val); pop(vb, l->x + .5f, l->y, C_GOLD, false);
 				if (G.got == G.need) pop("GETAWAY UNLOCKED!", G.px, G.py - 1.2f, C_GREEN, true);
 			}
+		}
+		for (int k = 0; k < a->nkeys; k++)
+			if (!a->keys[k].got && hyp(a->keys[k].x + .5f - G.px, a->keys[k].y + .5f - G.py) < .6f) {
+				a->keys[k].got = true; G.key = true; snd_play(SFX_GK);
+				burst(a->keys[k].x + .5f, a->keys[k].y + .5f, C_GOLD, 24, 3);
+				pop("GOT THE KEY!", G.px, G.py - 1.1f, C_GOLD, true);
+			}
+		for (int gi = 0; gi < a->ngroups; gi++) {
+			Group *gr = &a->groups[gi];
+			if (!gr->vault || !gr->closed) continue;
+			float dmin = 1e9f;
+			for (int k = 0; k < gr->n; k++) dmin = fminf(dmin, hyp(gr->tx[k] + .5f - G.px, gr->ty[k] + .5f - G.py));
+			if (dmin >= 1.9f) continue;
+			if (G.key) {
+				gr->closed = false; G.shake = .4f; snd_play(SFX_SLAM); snd_play(SFX_CLEAR);
+				for (int k = 0; k < gr->n; k++) burst(gr->tx[k] + .5f, gr->ty[k] + .5f, C_GREY, 12, 3);
+				pop("VAULT OPEN!", gr->midx + .5f, gr->midy - .5f, C_GREEN, true);
+			} else if (G.time - G.lastPop > 1.6f) { pop("LOCKED! Find the key", G.px, G.py - .9f, C_PINK, false); G.lastPop = G.time; snd_play(SFX_DENY); }
+		}
+		if (G.ex) {
+			int cx = (int)G.px, cy = (int)G.py;
+			for (int y = cy - 6; y <= cy + 6; y++)
+				for (int x = cx - 8; x <= cx + 8; x++)
+					if (x >= 0 && y >= 0 && x < a->w && y < a->h) a->seen[y][x] = 1;
 		}
 		if (G.portalLock) {
 			bool on = false;
