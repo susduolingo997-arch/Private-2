@@ -694,6 +694,7 @@ static const char *HELP[] = {
 };
 
 static void siren_bar(float y, float h);
+static void minimap(float x0, float y0, float cs);
 static int runReached, runBanked, runLost;
 static int splashI;
 static void hero_scene(float gx, float gy, float t, float sc)
