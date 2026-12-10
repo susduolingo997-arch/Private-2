@@ -62,14 +62,7 @@ static void rect(float x, float y, float w, float h, u32 c) { C2D_DrawRectSolid(
 static void circ(float x, float y, float r, u32 c) { if (r > 0) C2D_DrawCircleSolid(x, y, 0.5f, r, c); }
 static void ell(float x, float y, float rx, float ry, u32 c) { C2D_DrawEllipseSolid(x - rx, y - ry, 0.5f, rx * 2, ry * 2, c); }
 static void tri(float x0, float y0, float x1, float y1, float x2, float y2, u32 c) { C2D_DrawTriangle(x0, y0, c, x1, y1, c, x2, y2, c, 0.5f); }
-static void line(float x0, float y0, float x1, float y1, float w, u32 c) { C2D_DrawLine(x0, y0, c, x1, y1, c, w, 0.5f); }
 
-static u32 shade(u32 c, float f)
-{
-	int r = c & 255, g = (c >> 8) & 255, b = (c >> 16) & 255;
-	r = fminf(255, r * f); g = fminf(255, g * f); b = fminf(255, b * f);
-	return RGBA(r, g, b, (c >> 24) & 255);
-}
 
 /* ------------------------------------------------------------ layout */
 static float OX, OY;

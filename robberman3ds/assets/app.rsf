@@ -190,8 +190,6 @@ AccessControlInfo:
     - y2r:u
   SystemSaveDataId1: 0x00020212
   SystemSaveDataId2: 0x00000000
-  StorageId:
-    - 0x0000000000000000
   ExtSaveDataId: 0x0000000000000000
 
 SystemControlInfo:
