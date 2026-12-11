@@ -12,7 +12,7 @@
 Game G;
 Save S;
 
-#define R 0.3f
+#define R 0.36f /* player radius: wide enough that the sprite never pokes into a wall */
 #define CLIMB_T 6.0f
 static const int DIRS[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
