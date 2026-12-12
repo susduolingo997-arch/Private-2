@@ -23,6 +23,10 @@ jobs:
           unzip -o bt.zip -d bt && cp bt/linux-x86_64/bannertool /usr/local/bin/ && chmod +x /usr/local/bin/bannertool
       - name: Build
         run: make && make cia
+      - name: Symbolize crash addresses
+        run: |
+          $DEVKITARM/bin/arm-none-eabi-addr2line -fipCe SquishyLab.elf 0x10D220 0x1104E4
+          $DEVKITARM/bin/arm-none-eabi-objdump -d SquishyLab.elf | grep -B30 -A5 "^  10d220:" || true
       - name: Make install QR code
         run: |
           URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/squishylab-latest/SquishyLab.cia"
