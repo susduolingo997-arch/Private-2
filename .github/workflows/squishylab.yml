@@ -19,7 +19,7 @@ jobs:
           apt-get update && apt-get install -y wget unzip qrencode
           wget -q https://github.com/3DSGuy/Project_CTR/releases/download/makerom-v0.18.4/makerom-v0.18.4-ubuntu_x86_64.zip -O mk.zip
           unzip -o mk.zip -d /usr/local/bin && chmod +x /usr/local/bin/makerom
-          wget -q https://github.com/Steveice10/bannertool/releases/download/1.2.0/bannertool.zip -O bt.zip
+          wget -q https://github.com/diasurgical/bannertool/releases/download/1.2.0/bannertool.zip -O bt.zip
           unzip -o bt.zip -d bt && cp bt/linux-x86_64/bannertool /usr/local/bin/ && chmod +x /usr/local/bin/bannertool
       - name: Build
         run: make && make cia
