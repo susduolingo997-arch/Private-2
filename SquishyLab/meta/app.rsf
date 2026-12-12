@@ -24,6 +24,8 @@ AccessControlInfo:
   UseExtSaveData                : false
   FileSystemAccess:
   IoAccessControl:
+  MemoryMapping:
+    - 0x1FF00000-0x1FF7FFFF   # DSP memory (needed by ndspInit)
   MemoryType                    : Application
   SystemMode                    : 64MB
   IdealProcessor                : 0
