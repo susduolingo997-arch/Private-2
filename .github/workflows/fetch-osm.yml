@@ -1,0 +1,25 @@
+name: Fetch OSM extract
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/dazzling-heisenberg-7rsohg]
+    paths: [.github/workflows/fetch-osm.yml]
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+      - run: curl -sSfL --retry 5 -o /tmp/ob.osm.pbf https://download.geofabrik.de/europe/germany/bayern/oberbayern-latest.osm.pbf
+      - run: |
+          mkdir -p farchant/input
+          osmium extract -b 10.70,47.30,11.52,47.82 /tmp/ob.osm.pbf -o farchant/input/gap.osm.pbf --overwrite
+          ls -lh farchant/input
+      - run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add farchant/input/gap.osm.pbf
+          git commit -m "Add OSM extract for Landkreis Garmisch-Partenkirchen"
+          git push
