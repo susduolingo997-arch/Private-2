@@ -50,6 +50,8 @@ def work(t):
     if r.returncode != 0: return name, False
     try:
         a = tifffile.imread(path).astype(np.float32); a[a < -1000] = np.nan
+        if a.shape != (1000, 1000):
+            print(f'skip {name}: shape {a.shape}', flush=True); return name, False
     except Exception: return name, False
     finally:
         try: os.remove(path)
