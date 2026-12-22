@@ -34,8 +34,9 @@ PLACE = {('amenity', 'school'): 'school', ('amenity', 'kindergarten'): 'school',
          ('tourism', 'attraction'): 'sight', ('amenity', 'theatre'): 'sight', ('amenity', 'hospital'): 'service', ('amenity', 'bus_station'): 'station',
          ('leisure', 'stadium'): 'sport', ('tourism', 'gallery'): 'sight', ('natural', 'peak'): 'peak', ('tourism', 'alpine_hut'): 'hut'}
 
+RANK = {'city': 0, 'town': 1, 'village': 2, 'suburb': 3, 'hamlet': 4, 'quarter': 4, 'neighbourhood': 5, 'isolated_dwelling': 5}   # map label priority
 def place_kind(t):
-    if t.get('place') in ('town', 'village', 'hamlet', 'suburb', 'quarter', 'neighbourhood', 'isolated_dwelling'): return 'area'
+    if t.get('place') in RANK: return 'area'
     for (k, v), kind in PLACE.items():
         if t.get(k) == v: return kind
 def area_class(t):
@@ -59,7 +60,7 @@ class H(osmium.SimpleHandler):
         if not n.tags or not n.location.valid() or not inbox(n.location.lat, n.location.lon): return
         t = {k: v for k, v in n.tags}; p = P(n.location)
         kd = place_kind(t)
-        if kd and t.get('name'): places.append({'name': t['name'], 'kind': kd, 'p': list(p)})
+        if kd and t.get('name'): places.append({'name': t['name'], 'kind': kd, 'p': list(p), **({'rank': RANK[t['place']]} if kd == 'area' else {})})
         if t.get('highway') == 'street_lamp': nodes_feat.append(('lamp', p, t)); return
         if t.get('natural') == 'tree': nodes_feat.append(('tree', p, t)); return
         if t.get('highway') == 'bus_stop': nodes_feat.append(('bus', p, t)); return

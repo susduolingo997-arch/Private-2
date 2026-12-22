@@ -22,7 +22,7 @@ x0, x1, z0, z1 = info['bbox']; M = 2500
 fx0, fx1, fz0, fz1 = (np.floor((x0 - M) / FAR) * FAR, np.ceil((x1 + M) / FAR) * FAR, np.floor((z0 - M) / FAR) * FAR, np.ceil((z1 + M) / FAR) * FAR)
 fxs = np.arange(fx0, fx1 + 1e-6, FAR); fzs = np.arange(fz0, fz1 + 1e-6, FAR)
 far = np.full((len(fzs), len(fxs)), np.nan, np.float32)
-H = frame.CELL / 2 + 60
+H = frame.CELL / 2 + 60; BASE = 400      # lowest storable height (m a.s.l.); the engine reads it from terrain.json
 near = {}
 for c in info['cells']:
     cx, cz = c['i'] * frame.CELL, c['j'] * frame.CELL
@@ -69,9 +69,9 @@ with ThreadPoolExecutor(WORKERS) as ex:
         if done % 100 == 0: print(f'{done}/{len(tiles)} tiles ({miss} missing)', flush=True)
 def write(path, v):
     v = np.where(np.isnan(v), np.nanmedian(v) if np.isfinite(np.nanmedian(v)) else 700, v)
-    np.clip(np.round((v - 500) * 10), 0, 65535).astype('<u2').tofile(path)
+    np.clip(np.round((v - BASE) * 10), 0, 65535).astype('<u2').tofile(path)
 write(os.path.join(DATA, 'terrain_far.bin'), far)
-meta = {'origin': {'E0': frame.E0, 'N0': frame.N0}, 'base_m': 500, 'scale': 10, 'z_ref': frame.Z_REF,
+meta = {'origin': {'E0': frame.E0, 'N0': frame.N0}, 'base_m': BASE, 'scale': 10, 'z_ref': frame.Z_REF,
         'far': {'x0': float(fx0), 'z0': float(fz0), 'nx': len(fxs), 'nz': len(fzs), 'step': FAR, 'file': 'terrain_far.bin'}, 'packs': {}}
 for cid, (xs, zs, g) in near.items():
     write(os.path.join(DATA, 'packs', cid, 'terrain_near.bin'), g)
