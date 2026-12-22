@@ -3,7 +3,7 @@
 packs/<cell>/lod2.json: every building's surveyed wall/roof triangles plus window/door/chimney placements
 (floor count, base and eave are real; window style/spacing are generic). OSM tags are attached by footprint.
 
-usage: python3 -I lod2_stage.py DATA_DIR TILE_CACHE_DIR [workers]
+usage: python3 -I lod2_stage.py DATA_DIR TILE_CACHE_DIR [workers] [I0:I1]
 Data (c) Bayerische Vermessungsverwaltung (LDBV), CC BY 4.0; OSM (c) contributors, ODbL.
 """
 import sys, os, json, math, zlib, collections, subprocess, multiprocessing as mp
@@ -173,6 +173,9 @@ def init_worker(cells, osmb, segs):
 if __name__ == '__main__':
     info = json.load(open(os.path.join(DATA, 'cells.json')))
     cells = {(c['i'], c['j']): c['id'] for c in info['cells']}
+    if len(sys.argv) > 4:      # optional I0:I1 - only cells with I0 <= i < I1 (run in strips to bound memory)
+        i0, i1 = (int(v) for v in sys.argv[4].split(':'))
+        cells = {k: v for k, v in cells.items() if i0 <= k[0] < i1}
     osmb, segs = {}, {}
     for (i, j), cid in cells.items():
         w = json.load(open(os.path.join(DATA, 'packs', cid, 'world.json')))

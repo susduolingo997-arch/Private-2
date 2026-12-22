@@ -5,3 +5,4 @@ __pycache__/
 *.mp4
 farchant/data/
 x2/
+farchant/data_muc/

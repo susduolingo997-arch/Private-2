@@ -3,7 +3,7 @@
 Garmisch-Partenkirchen area, and write one world.json per 1 km grid cell that contains buildings, plus
 overview.json (whole area, decimated, for the map / teleport list / location readout) and cells.json.
 
-usage: python3 -I osm_stage.py INPUT.osm.pbf OUT_DATA_DIR
+usage: python3 -I osm_stage.py INPUT.osm.pbf OUT_DATA_DIR [LAT0,LAT1,LON0,LON1]
 Data (c) OpenStreetMap contributors, ODbL.
 """
 import sys, os, json, math, collections
@@ -13,6 +13,8 @@ import osmium
 
 src, out = sys.argv[1], sys.argv[2]
 LAT0, LAT1, LON0, LON1 = 47.30, 47.82, 10.70, 11.52      # generous box around the Landkreis
+BOX = [float(v) for v in sys.argv[3].split(',')] if len(sys.argv) > 3 else None   # optional LAT0,LAT1,LON0,LON1: keep this box instead of the Landkreis
+if BOX: LAT0, LAT1, LON0, LON1 = BOX
 
 ROAD = {'motorway': (9, 0, 'road'), 'trunk': (8, 1.8, 'road'), 'primary': (8, 1.8, 'road'), 'secondary': (7, 1.8, 'road'), 'tertiary': (6.5, 1.8, 'road'),
         'motorway_link': (5, 0, 'road'), 'trunk_link': (5, 0, 'road'), 'primary_link': (5, 0, 'road'), 'secondary_link': (5, 0, 'road'),
@@ -122,7 +124,7 @@ H().apply_file(src, locations=True, idx='flex_mem')
 print('roads', len(roads), 'buildings', len(buildings), 'areas', len(areas), 'places', len(places), 'boundary rings', len(boundary), flush=True)
 
 # ---- Landkreis polygon (local frame) ----
-ring = max(boundary, key=len) if boundary else None
+ring = max(boundary, key=len) if boundary and not BOX else None
 poly = [frame.latlon_to_local(la, lo) for la, lo in ring] if ring else None
 def in_poly(x, z, r=poly):
     c = False
@@ -132,6 +134,9 @@ def in_poly(x, z, r=poly):
     return c
 if poly:
     xs = [p[0] for p in poly]; zs = [p[1] for p in poly]; bbox = [min(xs), max(xs), min(zs), max(zs)]
+elif BOX:
+    cs = [frame.latlon_to_local(la, lo) for la in (LAT0, LAT1) for lo in (LON0, LON1)]
+    bbox = [min(c[0] for c in cs), max(c[0] for c in cs), min(c[1] for c in cs), max(c[1] for c in cs)]
 else:
     bbox = [-30000, 30000, -30000, 30000]
 print('landkreis bbox (local m):', [round(v) for v in bbox], flush=True)
