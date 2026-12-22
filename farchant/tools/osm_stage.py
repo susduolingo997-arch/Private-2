@@ -37,6 +37,7 @@ PLACE = {('amenity', 'school'): 'school', ('amenity', 'kindergarten'): 'school',
 RANK = {'city': 0, 'town': 1, 'village': 2, 'suburb': 3, 'hamlet': 4, 'quarter': 4, 'neighbourhood': 5, 'isolated_dwelling': 5}   # map label priority
 def place_kind(t):
     if t.get('place') in RANK: return 'area'
+    if t.get('place') == 'square': return 'square'
     for (k, v), kind in PLACE.items():
         if t.get(k) == v: return kind
 def area_class(t):
@@ -108,6 +109,10 @@ class H(osmium.SimpleHandler):
         if t.get('boundary') == 'administrative' and t.get('admin_level') == '6' and 'Garmisch' in t.get('name', ''):
             for o in a.outer_rings(): boundary.append([(n.lat, n.lon) for n in o])
             return
+        if t.get('name') and (t.get('place') == 'square' or t.get('highway') == 'pedestrian'):      # named squares
+            try: q = [(n.lat, n.lon) for n in next(iter(a.outer_rings()))]
+            except osmium.InvalidLocationError: q = []
+            if q and inbox(*q[0]): places.append({'name': t['name'], 'kind': 'square', 'p': list(frame.latlon_to_local(sum(v[0] for v in q) / len(q), sum(v[1] for v in q) / len(q)))})
         c = area_class(t)
         if not c or 'building' in t: return
         for o in a.outer_rings():
